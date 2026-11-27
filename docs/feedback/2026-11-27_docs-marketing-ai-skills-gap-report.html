@@ -918,7 +918,8 @@
             <li>
               <strong>Marketing</strong> reads as a feature catalogue for multi-client browser services. The README
               never says why to choose it, never compares it to alternatives, never mentions go-appkit, and
-              contradicts itself on dependencies.
+              does not explain its own module map (amended 2026-11-27: the dependency sentences are accurate apart
+              from one misleading phrase; see D3).
             </li>
             <li>
               <strong>AI skills</strong>: no httputil skill exists anywhere. One of 41 reviews mentions the word
@@ -1178,15 +1179,24 @@
             <div class="where">18 named reviews; docs-gates, nextd, invoices, go-taskqueue, summit-planner, Cyberdom, google-domain-detector, business-networking</div>
             <p>
               Dependency weight is the most cited reason to decline: "a 3-line <code>strconv.ParseUint</code> beats a
-              4-dependency import" (go-cqrs-lite), "not worth four transitive deps" (nextd). The docs disagree with
-              themselves about what the cost is (verified in the checkout):
+              4-dependency import" (go-cqrs-lite), "not worth four transitive deps" (nextd). What the docs fail to
+              explain (verified in the checkout; amended 2026-11-27):
             </p>
             <ul>
-              <li>README line 11: "Minimal footprint &mdash; four dependencies".</li>
-              <li>README line 863: "keeps the core package dependency-free".</li>
               <li>
-                FEATURES.md line 218: "Pure stdlib, no third-party dependencies." Against a go.mod that requires
-                nosurf, go-error-family, go-etag/server, server_timing and x/time.
+                README line 11, "four dependencies", is correct for external dependencies. go.mod lists five
+                requires because the root also requires its own <code>server_timing</code> sub-module, and no runtime
+                file imports it (tests and examples only). Nothing says so, so reviewers counted four, five, and "four
+                (five listed)".
+              </li>
+              <li>
+                README line 863, "keeps the core package dependency-free", is about brotli and zstd staying out of
+                the dependency set, but reads as a claim about the root package.
+              </li>
+              <li>
+                <code>httpspec</code> and <code>endpoints</code> compile no third-party code (verified: stdlib imports
+                only), and <code>server_timing</code> is its own zero-dependency module. The README states none of
+                this, so a test-only <code>httpspec</code> import reads as "the whole dependency set".
               </li>
             </ul>
             <p>
@@ -1271,8 +1281,10 @@
               reached different conclusions about whether it applies to them.
             </p>
             <p>
-              The CSRF section leads with the attestation trust model (README line 428), which produced a material
-              misread (section 08). The templ story is missing: <code>NonceAttr</code> returns an
+              The CSRF section's first three code samples use the zero-value <code>CSRFConfig{}</code> (README lines
+              412, 419, 537; amended 2026-11-27), the form that misuse filing 003 rates High severity, and the dense
+              attestation paragraph at line 428 produced a material misread (section 08). The templ story is missing:
+              <code>NonceAttr</code> returns an
               <code>html/template</code>-style attribute string and three templ or templ-components consumers
               concluded it does not apply to them.
             </p>
@@ -1290,12 +1302,14 @@
             <h3>Most integration guides are unreachable from the README</h3>
             <div class="where">go-service-template, CV (found go-health by searching), standard-bug-tracking-schema (otel ordering)</div>
             <p>
-              Seven of ten <code>docs/integrations/*</code> pages have no link from the README, including the
-              214-line otel guide that CI compiles. Also unlinked: <code>docs/benchmarks.md</code>,
-              <code>docs/v1-stability.md</code>, both migration guides. The README API table omits about 15 root
-              exports (<code>ForbiddenHandler</code>, <code>TranslateCSRFHeaders</code>,
-              <code>MaxBodySizeMiddleware</code>, the Language extractors) and most of the roughly 25 exported
-              <code>httpspec</code> symbols.
+              Three of ten <code>docs/integrations/*</code> pages have no link from the README (go-i18n,
+              language-cookbook, x-text; amended 2026-11-27, the earlier count of seven was wrong and the otel guide
+              is linked at README line 242). Also unlinked: <code>docs/benchmarks.md</code>,
+              <code>docs/v1-stability.md</code>, both migration guides. A symbol diff against the package sources
+              (2026-11-27) shows the README never mentions <code>Compose(</code>, <code>ForbiddenHandler</code>,
+              <code>CSRFTestToken</code>, the <code>httpspec</code> <code>Expect*</code> helpers or its
+              <code>CORSSpecs</code>, <code>RateLimitSpecs</code> and <code>PrivateNetworkSpecs</code> packs, and
+              <code>MaxBodySize</code> has no feature section.
             </p>
             <div class="callout callout-teal">
               <strong>Fix</strong>
@@ -1329,6 +1343,40 @@
                 <code>endpoints</code>, <code>Compose</code> and <code>MiddlewareStack</code>.
               </li>
             </ul>
+          </div>
+
+          <div class="issue issue-critical">
+            <span class="severity severity-critical">D10</span>
+            <h3>The README's canonical middleware order fails the library's own validator and silences the request ID</h3>
+            <div class="where">Added 2026-11-27 while planning; executed probe against 34dbf05</div>
+            <p>
+              The "Middleware Ordering" section (README lines 808 to 822) puts <code>Logging</code> outermost with
+              <code>Recovery</code> second and <code>RequestID</code> inside <code>Logging</code>. Two things follow,
+              both executed:
+            </p>
+            <ul>
+              <li>
+                <code>MiddlewareStack.Validate()</code> rejects that order with <code>stack.recovery_not_first</code>
+                ("recovery middleware must be first (outermost) so it can catch panics from all other middleware").
+              </li>
+              <li>
+                <code>Logging</code> emits its <code>request_id</code> attribute only when <code>RequestID</code> sits
+                outside it. In the README order the attribute is never logged; in the go-appkit order (Recovery,
+                RequestID, Logging) it is.
+              </li>
+            </ul>
+            <p>
+              The at-a-glance diagram omits CSRF and rate limiting entirely, and the Quick Start repeats the
+              RequestID-inside-Logging placement. go-appkit's default stack already uses Recovery, RequestID, Logging.
+              This is the root of the "ordering is tribal knowledge" finding (S5).
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix</strong>
+              Make the README order match the validator and go-appkit (Recovery, RequestID, Logging, Timeout,
+              SecurityHeaders, Nonce, CORS, then CSRF and rate limiting with their placement rules), redraw the
+              diagram with every middleware, and build each recipe through <code>NewMiddlewareStack().Add()</code> plus
+              <code>Validate()</code> so the validator proves the documented order.
+            </div>
           </div>
         </section>
 
@@ -1439,8 +1487,11 @@
             <h3>No website, no docs index, no templ or HTMX cookbook</h3>
             <div class="where">TODO_LIST.md:34 (httpspec docs-site page, blocked on website-launch)</div>
             <p>
-              There is no docs site and no <code>docs/README.md</code> index; about 5,600 lines of markdown sit
-              outside the README with one entry point each. HTMX guidance is three README lines. Existing architecture
+              There is no docs site and no <code>docs/README.md</code> index (the Documentation list in FEATURES.md is
+              the de facto index); about 2,900 lines of markdown across <code>docs/*.md</code>,
+              <code>docs/integrations/</code> and <code>docs/adr/</code> sit outside the README (counted 2026-11-27;
+              the earlier figure of 5,600 was the self-audit's estimate). HTMX guidance is three README lines.
+              Existing architecture
               SVGs are referenced nowhere (TODO_LIST.md:39). The coverage badge is static and ignores
               <code>endpoints</code> (TODO_LIST.md:28).
             </p>
@@ -1684,7 +1735,7 @@
               <tr>
                 <td>ChastityAPI: <code>CSRFMiddleware</code> is "fetch-metadata attestation"; "No exemption hook on the visible surface". Decision: keep own nosurf middleware.</td>
                 <td><code>csrf.go</code> is a nosurf double-submit token middleware; <code>ExemptFunc</code> and <code>ErrorHandler</code> are wired. The attestation check is an addition.</td>
-                <td>README CSRF section leads with the attestation trust model; config hooks are not in the CSRF table.</td>
+                <td>The README's own CSRF examples use the zero-value <code>CSRFConfig{}</code>; the exemption hook is not in the CSRF table; the attestation paragraph at line 428 dominates the section (amended 2026-11-27).</td>
               </tr>
               <tr>
                 <td>go-aichat, dnsblockd, journal: compression is unsafe or N/A for SSE.</td>
@@ -1698,8 +1749,8 @@
               </tr>
               <tr>
                 <td>go-taskqueue: "x/time fixed-window limiter".</td>
-                <td>Token bucket per key on <code>x/time/rate</code>.</td>
-                <td>Algorithm is not named in the README rate-limit pitch.</td>
+                <td>Token bucket per key on <code>x/time/rate</code>; the README pitch names it at line 488.</td>
+                <td>None. Reviewer error (amended 2026-11-27).</td>
               </tr>
               <tr>
                 <td>GmbH and testing disagree on whether wildcard plus credentials is rejected.</td>
@@ -1743,8 +1794,9 @@
               <p>
                 New order: positioning and audience (server-only, not stdlib httputil) &rarr; module map and
                 dependency truth &rarr; the four copy-paste recipes &rarr; "why httputil" with a comparison table
-                &rarr; feature catalogue &rarr; feature-to-doc map. Replace the 190-line API tables with pkg.go.dev
-                links and a "which middleware do I need?" decision table.
+                &rarr; feature catalogue &rarr; feature-to-doc map. Make the Middleware Ordering section match
+                <code>MiddlewareStack.Validate()</code> (D10). Keep the API table, complete it (missing exports, a
+                guide column) and add a "which middleware do I need?" decision table.
               </p>
             </div>
           </div>
@@ -1771,8 +1823,9 @@
             <div class="migration-content">
               <h4>Correct the contradictions</h4>
               <p>
-                FEATURES.md line 218, README lines 11 and 863, <code>doc.go</code> capability list, health path
-                wording, DOMAIN_LANGUAGE.md ETag and RateLimit entries, ROADMAP.md line 13, the missing redis example.
+                README line 863 wording and the FEATURES.md docs list (nonexistent redis guide),
+                <code>doc.go</code> capability list, health path
+                wording in the README API table, DOMAIN_LANGUAGE.md ETag and RateLimit entries, ROADMAP.md line 13.
               </p>
             </div>
           </div>
@@ -1924,6 +1977,29 @@
               D9, verified: <code>doc.go</code> and the README Health section name <code>/health/live</code> and
               <code>/health/ready</code>, which is what <code>health.go</code> registers. The stale text is the README API
               table's <code>RegisterHealth</code> row ("/health + /live + /ready").
+            </li>
+            <li>
+              D3: withdrawn, "FEATURES.md line 218 says pure stdlib against a five-require go.mod". That line belongs
+              to the <code>httpspec</code> section and is true (the package imports stdlib only). The finding now
+              states what is actually unexplained: the fifth require is the repo's own <code>server_timing</code>
+              module, used by tests and examples only; README line 863 is misleading in context, not false.
+            </li>
+            <li>
+              D8: corrected, "seven of ten integration guides unlinked" is three of ten (go-i18n, language-cookbook,
+              x-text); the otel guide is linked at README line 242. The API-coverage sentence is replaced by a symbol
+              diff against the sources.
+            </li>
+            <li>
+              M7: corrected, "about 5,600 lines of markdown" is about 2,900 (docs top level, integrations, ADRs).
+            </li>
+            <li>
+              D10 added: the README's canonical middleware order fails <code>MiddlewareStack.Validate()</code> and
+              never logs <code>request_id</code> (executed probe). Summary, plan step 2 and plan step 5 are adjusted.
+            </li>
+            <li>
+              D7 and section 08, rows 1 and 4: the CSRF section does open with the token mechanism; the real doc bug
+              is that its own examples use the zero-value <code>CSRFConfig{}</code>. The rate-limit pitch does name the
+              token bucket (README line 488), so that row is a reviewer error, not a doc gap.
             </li>
           </ul>
           <p>
