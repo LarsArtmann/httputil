@@ -55,7 +55,7 @@ Rules the recipes encode; do not reorder without a reason:
 - `DefaultCORSConfig()` allows every origin; set `AllowAllOrigins = false` when you list origins.
 - `CSRFConfig{}` sets `Secure: false`; it is not a production config.
 
-Add only what the recipe lacks. Before writing a middleware, check
+Add only what the recipe lacks, and delete the lines the request does not need; the browser recipe is a full chain, not a mandatory one. Before writing a middleware, check
 [Before you hand-roll](../../../README.md#before-you-hand-roll); before
 promising a feature, check [Not included](../../../README.md#not-included).
 

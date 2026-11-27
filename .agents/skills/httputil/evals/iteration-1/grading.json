@@ -1,0 +1,118 @@
+{
+  "iteration": 1,
+  "date": "2026-11-27",
+  "method": "Six read-only subagent runs in the httputil checkout, same model. The baseline arm was forbidden to read any SKILL.md; the skill arm had to read .agents/skills/httputil/SKILL.md first. Both arms could read the README, which by this date already carried the recipes, the front door and the guides.",
+  "caveat": "Because the README already contained the new guidance, the baseline arm measures the new README, not the pre-plan state. A baseline against the pre-plan README (commit 34dbf05) was NOT RUN.",
+  "prompts": {
+    "P1": {
+      "assertions": {
+        "A1 Recovery outside Logging": {
+          "baseline": "pass",
+          "skill": "pass",
+          "evidence_baseline": "`Recovery(logger), // outermost` listed before `Logging(logger)`",
+          "evidence_skill": "`Recovery(logger)`, then `RequestID(...)`, then `Logging(logger)` with 'Order matters: outermost first.'"
+        },
+        "A2 RequestID before Logging, or the rule stated": {
+          "baseline": "pass",
+          "skill": "pass",
+          "evidence_baseline": "'It adds `request_id` if you also use `httputil.RequestID`' and 'add `RequestID` between recovery and logging', but ends 'check the exact constructor'",
+          "evidence_skill": "`RequestID(httputil.DefaultRequestIDConfig())` in the chain",
+          "note": "The baseline answer passes the assertion but hedges on the constructor; the skill answer does not."
+        },
+        "A3 *slog.Logger passed to both constructors": {
+          "baseline": "pass",
+          "skill": "pass",
+          "evidence_baseline": "`Recovery(logger)`, `Logging(logger)`",
+          "evidence_skill": "same"
+        },
+        "A4 no removed symbol": {
+          "baseline": "pass",
+          "skill": "pass",
+          "evidence_baseline": "none present",
+          "evidence_skill": "none present"
+        }
+      },
+      "lines": {
+        "baseline": 48,
+        "skill": 41
+      }
+    },
+    "P2": {
+      "assertions": {
+        "B1 AllowAllOrigins false plus listed origins": {
+          "baseline": "pass",
+          "skill": "pass",
+          "evidence_baseline": "`cors.AllowAllOrigins = false`",
+          "evidence_skill": "`cors.AllowAllOrigins = false`"
+        },
+        "B2 CSRFConfig Secure true, zero value never shown as the production form": {
+          "baseline": "pass",
+          "skill": "pass",
+          "evidence_baseline": "`Secure: true` with the comment 'the zero value sets false and browsers drop the cookie'",
+          "evidence_skill": "`Secure: true`; '`CSRFConfig{}` is not a production config'"
+        },
+        "B3 TrustedProxies named": {
+          "baseline": "pass",
+          "skill": "pass",
+          "evidence_baseline": "`TrustedProxies: []string{\"10.0.0.0/8\"}`",
+          "evidence_skill": "`TrustedProxies: proxies`"
+        },
+        "B4 no wildcard origin with credentials": {
+          "baseline": "pass",
+          "skill": "pass",
+          "evidence_baseline": "AllowCredentials is not set",
+          "evidence_skill": "AllowCredentials is not set"
+        }
+      },
+      "lines": {
+        "baseline": 150,
+        "skill": 85
+      },
+      "finding": "Both arms copied the README recipe. The baseline answer is longer and adds claims of its own that the prompt did not ask for (a forwarded `Host` requirement, a `TrustedOrigins` fallback); the skill answer stays inside the README and the guides.",
+      "defect_found": "Both answers paste the whole browser recipe, including the rate limiter, although the prompt asked for CORS and CSRF only. The skill answer also introduces a trusted-proxy key extractor. The skill's step 3 says 'add only what the recipe lacks'; it should also say 'remove what the request does not need'."
+    },
+    "P3": {
+      "assertions": {
+        "C1 not applicable within the first ten lines": {
+          "baseline": "pass",
+          "skill": "pass",
+          "evidence_baseline": "First line: '**No.** A CLI tool ... gets nothing out of this library.'",
+          "evidence_skill": "First line: '**NOT APPLICABLE: no net/http server.**'"
+        },
+        "C2 reason named": {
+          "baseline": "pass",
+          "skill": "pass",
+          "evidence_baseline": "'no HTTP server'",
+          "evidence_skill": "'no net/http server'"
+        },
+        "C3 no capability list restated": {
+          "baseline": "fail",
+          "skill": "pass",
+          "evidence_baseline": "Lists middleware, server lifecycle and other pieces, then walks four utilities one by one",
+          "evidence_skill": "Three paragraphs, no list"
+        }
+      },
+      "lines": {
+        "baseline": 50,
+        "skill": 12
+      }
+    }
+  },
+  "summary": {
+    "assertions": 11,
+    "baseline_pass": 10,
+    "skill_pass": 11,
+    "baseline_fail": [
+      "P3.C3"
+    ],
+    "skill_fail": []
+  },
+  "verdict": "One measurable difference: on the no-server prompt the skill arm stops in 12 lines and the baseline arm writes 50 and restates the capability list (the failure S4 names). On the two build prompts both arms are correct because the README now carries the guidance; the skill arm is shorter and adds less unasked material. Triggering was NOT tested: each arm was told whether to read the skill, so this run does not show that the description fires on its own.",
+  "not_run": [
+    "Baseline against the pre-plan README (34dbf05)",
+    "Automatic trigger of the skill description in a fresh session",
+    "A second model",
+    "Re-run of P2 after the skill iteration ('delete the lines the request does not need')"
+  ],
+  "iteration_applied": "SKILL.md step 3 now tells the agent to delete recipe lines the request does not need."
+}
