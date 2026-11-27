@@ -481,7 +481,9 @@ Which tool to reach for:
 
 ### Behavioral Spec Suite
 
-Validate any `http.Handler` against standard HTTP conventions with a single call. The `httpspec` subpackage runs 19 behavioral specs as parallel subtests.
+One call proves that a handler, with its whole middleware chain, behaves like an HTTP server should. `httpspec.Run(t, handler)` runs the standard specs as parallel subtests with human-readable names, so a broken `SecurityHeaders` or a 500 on `HEAD` fails in `go test` instead of in a consumer's review. It is the suite this repository runs against its own examples.
+
+`httpspec` is a package of the root module: its code imports only the standard library, but importing it puts the four root requirements into your `go.mod` (see [Modules and dependencies](#modules-and-dependencies)).
 
 ```go
 import "github.com/larsartmann/httputil/httpspec"
@@ -492,7 +494,32 @@ func TestHTTPBehavior(t *testing.T) {
 }
 ```
 
-Specs checked: index page reachability, unknown path 404s, long URL handling, POST safety, Content-Type on bodies and errors, HEAD/OPTIONS/TRACE/CONNECT handling, redirect Location correctness, no duplicate headers, Accept header handling, no leaked internals, no Server version fingerprinting, no X-Powered-By header, X-Content-Type-Options: nosniff presence, no injection-header reflection (a client-supplied `X-CSRF-Token`/probe header value must never be echoed back in a response header). Opt-in spec families add targeted contract checks — `httpspec.LanguageSpecs()` pins that language-negotiating handlers stamp `Content-Language` and list `Accept-Language` in `Vary`, while `httpspec.TracingSpecs()` pins W3C trace-context tolerance (a valid `traceparent` or `tracestate` never causes a 5xx; a malformed one behaves like an absent header). `httpspec.RunTracing(t, middleware)` goes further and verifies the middleware layer itself: header and `r.Pattern` passthrough, absent-header invariance, request invariance (method/path/body), response passthrough, and `Flusher`/`Pusher`/`Hijacker` preservation. Use `RunSerial` for handlers with shared state. Skip inapplicable specs or add custom ones:
+**Spec packs.** `Run` applies the standard pack; add the others with `WithExtraSpecs` when the feature is in your chain. The counts are pinned to the source by a test.
+
+| Pack                    | Specs | What it proves                                                                                                                                                                                                                                                 | Add when your chain has      |
+| ----------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| standard (`Run`)        | 19    | Routing (`404`, redirects, long URLs), method safety (`HEAD`, `OPTIONS`, `TRACE`, `CONNECT`), `Content-Type` on bodies and errors, `Accept` handling, no duplicate headers, `X-Content-Type-Options: nosniff`, no version leak, no reflected injection headers | always                       |
+| `CORSSpecs()`           | 5     | `Access-Control-Allow-Origin` present, matches the requested origin, `Vary: Origin`, credentials policy, never `*` with credentials                                                                                                                            | `CORS`                       |
+| `RateLimitSpecs()`      | 3     | `Retry-After` on 429, as a non-negative integer; `X-RateLimit-*` hints when present                                                                                                                                                                            | `KeyedRateLimiterMiddleware` |
+| `PrivateNetworkSpecs()` | 1     | A private-network preflight gets `204` and `Access-Control-Allow-Private-Network`                                                                                                                                                                              | `AllowPrivateNetwork: true`  |
+| `LanguageSpecs()`       | 2     | `Content-Language` present, `Vary: Accept-Language`                                                                                                                                                                                                            | `Language`                   |
+| `TracingSpecs()`        | 4     | A valid or malformed `traceparent`/`tracestate` never causes a 5xx                                                                                                                                                                                             | any tracing instrumentation  |
+
+**Checks for your own specs.** A `Spec` is a name, a category and a `Check`; the `Expect*` helpers cover the common cases:
+
+| Check                                                       | Passes when                                            |
+| ----------------------------------------------------------- | ------------------------------------------------------ |
+| `ExpectStatus(method, path, code)`                          | The response has that status code                      |
+| `ExpectNotStatus(method, path, code)`                       | The response has any other status code                 |
+| `ExpectHeader(method, path, header, value)`                 | The header has that value                              |
+| `ExpectHeaderAbsent(method, path, header)`                  | The header is missing                                  |
+| `ExpectBodyContains(method, path, substring)`               | The body contains the text                             |
+| `ExpectJSON(method, path, contentType)` / `ExpectHTML(...)` | The body parses as JSON or HTML with that content type |
+| `ExpectVaryContains(method, path, field)`                   | `Vary` lists the field                                 |
+| `ExpectNotModifiedWithETag(method, path, etag)`             | `If-None-Match` with that ETag yields `304`            |
+| `ExpectNotModifiedDynamic(method, path)`                    | The ETag from a first GET yields `304` on a second one |
+
+Skip a spec that does not apply and add your own:
 
 ```go
 httpspec.Run(t, handler,
