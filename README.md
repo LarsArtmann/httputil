@@ -17,6 +17,9 @@ Start with a [recipe by service shape](#recipes-by-service-shape); it is a compl
 - [Install](#install)
 - [Quick Start](#quick-start)
 - [Recipes by service shape](#recipes-by-service-shape)
+- [Before you hand-roll](#before-you-hand-roll)
+- [Not included](#not-included)
+- [Production checklist](#production-checklist)
 - Features: [CORS Middleware](#cors-middleware), [Client IP Extraction](#client-ip-extraction), [Response Recording](#response-recording), [Middleware Chaining](#middleware-chaining), [Behavioral Spec Suite](#behavioral-spec-suite), [Security Headers](#security-headers), [CSP Nonce](#csp-nonce), [Request ID](#request-id), [Panic Recovery](#panic-recovery), [Request Timeout](#request-timeout), [Structured Logging](#structured-logging), [Response Compression](#response-compression), [Request Body Decompression](#request-body-decompression), [ETag / Conditional Requests](#etag--conditional-requests), [HTTP Server](#http-server), [Health Checks](#health-checks), [CSRF Protection](#csrf-protection), [Server-Timing](#server-timing), [Endpoints Listing](#endpoints-listing), [Rate Limiting](#rate-limiting), [Content Language Negotiation](#content-language-negotiation), [Error Classification](#error-classification)
 - [What's new since your pin](#whats-new-since-your-pin)
 - [API](#api)
@@ -339,6 +342,51 @@ fmt.Println("content_type:", rec.Header().Get("Content-Type"))
 fmt.Println("body:", strings.ReplaceAll(strings.TrimSpace(rec.Body.String()), "\n", " | "))
 fmt.Println("request_id_logged:", strings.Contains(logs.String(), "request_id="))
 ```
+
+## Before you hand-roll
+
+If the code you are about to write is in this column, the library already has it. Each symbol is in the [API table](#api).
+
+| You are about to write                              | Use instead                                                                  | Notes                                                               |
+| --------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| A writer wrapper that records the status code       | `NewResponseRecorder(w)`                                                     | Keeps `Flush`, `Hijack` and `Push`                                  |
+| A per-request random string for inline `<script>`   | `Nonce(cfg)`, `NonceAttr(r)`, `NonceFromContext(ctx)`                        | Sets the CSP header and stores the nonce                            |
+| `http.MaxBytesReader` plus a 413 path               | `MaxBodySize(n)` or `MaxBodySizeMiddleware(cfg)`                             | No unlimited option; `0` rejects any non-empty body                 |
+| `X-Request-ID` reading and a UUID call              | `RequestID(cfg)`, `RequestIDFromContext(ctx)`                                | Propagates an incoming ID or generates a time-ordered one           |
+| `defer recover()` in a handler                      | `Recovery(logger)`                                                           | Logs the stack and returns 500; re-panics `http.ErrAbortHandler`    |
+| A goroutine that reads a header and closes the body | `Timeout(d)`                                                                 | Sets a context deadline; the handler must honor it                  |
+| A response-recording logging middleware             | `Logging(logger)`                                                            | Method, path, status, duration, client IP, `request_id`             |
+| `gzip.NewWriter` in a handler                       | `Compression(cfg)`                                                           | Negotiates `Accept-Encoding`, skips small and incompressible bodies |
+| A `gzip.NewReader` around `r.Body`                  | `Decompression(cfg)`                                                         | With a decompression-bomb limit (16 MiB by default)                 |
+| `strconv.ParseUint(r.URL.Query().Get(...))`         | `ParseUintQuery(r, key)`                                                     | Returns `0` on a missing, empty or invalid value                    |
+| An `X-CSRF-Token` header check for HTMX             | `CSRFResponseHeaderMiddleware`, `CSRFTokenHXHeaders`, `TranslateCSRFHeaders` | Pairs with `CSRFMiddleware`                                         |
+| A test helper that asserts CORS or 429 behavior     | `httpspec.Run(t, handler)` and the `httpspec.Expect*` checks                 | Runs the standard HTTP specs as subtests                            |
+| `Access-Control-Allow-*` lines in a handler         | `CORS(cfg)`                                                                  | Answers preflights; validates the config                            |
+| A `x/time/rate` map keyed by IP                     | `KeyedRateLimiterMiddleware(cfg)`                                            | Per-key budget, `Retry-After`, `MaxKeys` and `TTL` eviction         |
+| `w.Header().Set("X-Frame-Options", ...)`            | `SecurityHeaders(cfg)`                                                       | `nosniff`, frame options, referrer policy, HSTS, CSP                |
+| Timing logs around a handler section                | `servertiming.MeasureServerTiming(ctx, name)`                                | The `server_timing` module; W3C `Server-Timing` header              |
+| A `/health` handler with a JSON body                | `RegisterHealth(mux)`, `ReadyHandlerWithProbe(fn)`                           | `/health`, `/health/live`, `/health/ready`                          |
+| `http.Server` shutdown plumbing                     | `NewServer(cfg, handler)`, `srv.Shutdown(ctx)`                               | Graceful drain; `NewServerListener` for a listener you bind         |
+| A switch over `Accept-Language`                     | `Language(cfg)`                                                              | Declared spellings preserved; `Content-Language` and `Vary` set     |
+| A hand-maintained route list for humans             | `endpoints.NewRegistry()`, `endpoints.Register(mux, registry)`               | The `endpoints` module; a `GET /endpoints` listing                  |
+
+## Not included
+
+These are asked for often and deliberately absent. The pointer names what to reach for.
+
+| Not in httputil                                              | Use instead                                                                                                                         |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Client-side helpers (`http.Client`, `RoundTripper`, retries) | `net/http` itself; httputil is server-side only                                                                                     |
+| Basic-auth or bearer-token gates, lockout                    | Your auth library or framework; `CSRFMiddleware` covers request forgery, not authentication                                         |
+| A JSON response writer, `Accept` negotiation                 | `encoding/json`; `endpoints` negotiates only its own listing; the [Huma integration](#framework-integration) shows an API framework |
+| Per-route `Timeout`                                          | Wrap the route's handler with `Timeout(d)` before registering it; `Timeout` is an ordinary middleware                               |
+| Aggregated health checks                                     | [go-health](https://github.com/LarsArtmann/go-health); see the [guide](docs/integrations/go-health.md)                              |
+| CSP Report-Only headers                                      | `SecurityHeadersConfig.Custom`; see [ROADMAP](ROADMAP.md)                                                                           |
+| HSTS that switches on with TLS                               | Set `StrictTransportSecurity` yourself when you serve TLS; see [Security Headers](#security-headers)                                |
+| Metrics backends                                             | Implement `MetricsRecorder`; the [Prometheus example](docs/integrations/prometheus-metrics.md) shows one                            |
+| Log backends other than `log/slog`                           | an `slog.Handler` bridge for your logger; every constructor takes a `*slog.Logger`                                                  |
+| Brotli and zstd encoders                                     | Plug them in through `WriterFactory`; see [Compression Extensibility](#compression-extensibility)                                   |
+| ETag generation                                              | [go-etag](https://github.com/Larsartmann/go-etag): `etag.New(cfg)` composes with `Chain`                                            |
 
 ## Features
 

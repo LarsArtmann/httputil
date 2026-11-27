@@ -44,7 +44,7 @@ The library has these bounded contexts, each with a distinct vocabulary and resp
 | Metrics              | Request metrics recording with pluggable recorder interface                                                   | `MetricsConfig`, `MetricsRecorder`           |
 | CSRF Protection      | Double-submit cookie CSRF defense backed by justinas/nosurf with HTMX-aware helpers                           | `CSRFConfig`, `CSRFMiddleware`               |
 | Server-Timing        | W3C Server-Timing header instrumentation with CRLF-safe values and context-aware measurement                  | `ServerTiming`, `ServerTimingMiddleware`     |
-| Conditional Requests | ETag generation and If-None-Match conditional GET handling (thin adapter over the independent go-etag module) | `ETag`, `etag.ETagConfig`                    |
+| Conditional Requests | ETag generation and If-None-Match conditional GET handling (ETag middleware from the independent go-etag module; the `httputil.ETag()` adapter was removed in v1.1.0) | `etag.New`, `etag.ETagConfig`                    |
 | Body Size Limit      | Enforcing maximum request body size                                                                           | `MaxBodySize`                                |
 | Query Parameters     | Parsing typed values from URL query parameters                                                                | `ParseUintQuery`                             |
 | Middleware Stack     | Named middleware ordering with duplicate prevention                                                           | `MiddlewareStack`                            |
@@ -215,8 +215,8 @@ State transitions within the library.
 | Compression Skipped           | Compression middleware passes through (no gzip accept, below min size, non-2xx)                           | Compression          |
 | Body Decompressed             | Decompression middleware wraps r.Body with a decompressing reader and removes encoding headers            | Decompression        |
 | Decompression Bomb Detected   | Decompressed body exceeds MaxDecompressionSize; reads return error and the underlying reader is closed    | Decompression        |
-| Rate Limited                  | RateLimit middleware rejects a request because the token bucket was empty _(deprecated)_                  | Rate Limiting        |
-| Bucket Evicted                | An idle token bucket is removed during lazy sweep (EvictionTTL > 0) _(deprecated)_                        | Rate Limiting        |
+| Rate Limited                  | _(Event retired)_ the `RateLimit()` middleware left in v1.1.0; see `Key Rate Limited`                            | Rate Limiting        |
+| Bucket Evicted                | _(Event retired)_ left with `RateLimit()` in v1.1.0; `Key Evicted` is the current event                     | Rate Limiting        |
 | Key Rate Limited              | KeyedRateLimiterMiddleware rejects a request with 429 + Retry-After because the key's budget is exhausted | Rate Limiting        |
 | Key Evicted                   | The oldest rate-limit key is evicted from the min-heap when MaxKeys capacity is reached                   | Rate Limiting        |
 | CSRF Token Validated          | nosurf validates the double-submit token (cookie matches header/form); request proceeds                   | CSRF Protection      |
@@ -347,7 +347,6 @@ Invariants and policies that the library enforces.
 
 - `EvictionTTL` (zero by default) controls lazy eviction of idle buckets — non-zero enables sweeping
 - Each `Allow(key)` consumes one token; returns false when the bucket is empty
-- Custom `RateLimiter` implementations can replace the in-memory limiter (e.g., Redis-backed)
 
 ### Keyed Rate Limiting Rules
 
