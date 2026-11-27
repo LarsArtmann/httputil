@@ -70,6 +70,8 @@ func Example_recipes_browserApp() {
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
 
 	cors := httputil.DefaultCORSConfig()
+	// The default allows every origin; listing origins does not switch that off.
+	cors.AllowAllOrigins = false
 	cors.AllowedOrigins = []string{"https://app.example.com"}
 
 	limiter := httputil.DefaultKeyedRateLimiterConfig()
@@ -137,6 +139,8 @@ func Example_recipes_jsonApi() {
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
 
 	cors := httputil.DefaultCORSConfig()
+	// The default allows every origin; listing origins does not switch that off.
+	cors.AllowAllOrigins = false
 	cors.AllowedOrigins = []string{"https://app.example.com"}
 
 	security := httputil.DefaultSecurityHeadersConfig()
@@ -203,6 +207,8 @@ func Example_recipes_streaming() {
 	server.WriteTimeout = 0
 
 	cors := httputil.DefaultCORSConfig()
+	// The default allows every origin; listing origins does not switch that off.
+	cors.AllowAllOrigins = false
 	cors.AllowedOrigins = []string{"https://app.example.com"}
 
 	compression := httputil.DefaultCompressionConfig()
@@ -246,6 +252,6 @@ func Example_recipes_streaming() {
 	// Output:
 	// write_timeout: 0s
 	// content_type: text/event-stream
-	// body: data: first | | data: second | |
+	// body: data: first |  | data: second
 	// request_id_logged: true
 }
