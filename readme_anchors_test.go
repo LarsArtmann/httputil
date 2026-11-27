@@ -63,12 +63,13 @@ func readmeAnchors(t *testing.T, content string) map[string]bool {
 func TestReadme_LinksAndAnchorsResolve(t *testing.T) {
 	t.Parallel()
 
-	documents := []string{"README.md"}
 	guides, err := filepath.Glob(filepath.Join("docs", "integrations", "*.md"))
 	if err != nil {
 		t.Fatalf("glob integration guides: %v", err)
 	}
 
+	documents := make([]string, 0, len(guides)+1)
+	documents = append(documents, "README.md")
 	documents = append(documents, guides...)
 
 	cache := map[string]map[string]bool{}
