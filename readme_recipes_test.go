@@ -141,16 +141,12 @@ func recipeExampleBodies(t *testing.T) map[string]string {
 			continue
 		}
 
-		start := fn.Body.Lbrace + 1
-		end := fn.Body.Rbrace
-		for _, group := range file.Comments {
-			if group.Pos() > fn.Body.Lbrace && group.End() < fn.Body.Rbrace &&
-				strings.HasPrefix(group.Text(), "Output:") {
-				end = group.Pos()
-			}
+		body := string(source[fn.Body.Lbrace+1 : fn.Body.Rbrace])
+		if output := strings.Index(body, "// Output:"); output >= 0 {
+			body = body[:output]
 		}
 
-		bodies[fn.Name.Name] = strings.TrimSpace(string(source[start:end]))
+		bodies[fn.Name.Name] = strings.TrimSpace(body)
 	}
 
 	return bodies
