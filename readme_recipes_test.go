@@ -87,7 +87,12 @@ func TestReadme_RecipeBlocksMirrorExamples(t *testing.T) {
 		got := recipeGoTokens(t, mirrored[name])
 		want := recipeGoTokens(t, body)
 		if got != want {
-			t.Errorf("README block for %s differs from the example; got %d tokens, want %d", name, len(strings.Split(got, "\n")), len(strings.Split(want, "\n")))
+			t.Errorf(
+				"README block for %s differs from the example; got %d tokens, want %d",
+				name,
+				len(strings.Split(got, "\n")),
+				len(strings.Split(want, "\n")),
+			)
 		}
 	}
 
@@ -138,6 +143,13 @@ func recipeExampleBodies(t *testing.T) map[string]string {
 
 		start := fn.Body.Lbrace + 1
 		end := fn.Body.Rbrace
+		for _, group := range file.Comments {
+			if group.Pos() > fn.Body.Lbrace && group.End() < fn.Body.Rbrace &&
+				strings.HasPrefix(group.Text(), "Output:") {
+				end = group.Pos()
+			}
+		}
+
 		bodies[fn.Name.Name] = strings.Trim(string(source[start:end]), "\n")
 	}
 

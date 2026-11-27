@@ -69,7 +69,7 @@ logger := slog.New(slog.NewTextHandler(&logs, nil))
 stack := httputil.NewMiddlewareStack()
 err := errors.Join(
 	// Recovery first: MiddlewareStack.Validate() rejects any other position.
-	stack.Add(httputil.MiddlewareTimeout, httputil.Recovery(logger)),
+	stack.Add(httputil.MiddlewareRecovery, httputil.Recovery(logger)),
 	// RequestID inside Recovery and outside Logging, so every log line carries request_id.
 	stack.Add(httputil.MiddlewareRequestID, httputil.RequestID(httputil.DefaultRequestIDConfig())),
 	stack.Add(httputil.MiddlewareLogging, httputil.Logging(logger)),
