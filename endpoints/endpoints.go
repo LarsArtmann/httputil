@@ -31,7 +31,10 @@ type Route struct {
 	Method string `json:"method"`
 
 	// Pattern is the full ServeMux pattern as registered, including any
-	// method and host segments, e.g. "GET /users/{id}".
+	// method and host segments, e.g. "GET /users/{id}". Rows recorded through
+	// [Registry.HandleNested] carry the joined form instead: the mount's path
+	// with the child pattern appended ("/dashboard/-/versionz"), while the
+	// mount row itself keeps its pattern exactly as registered.
 	Pattern string `json:"pattern"`
 
 	// Summary is an optional one-line human description shown in the
@@ -43,7 +46,8 @@ type Route struct {
 // content-negotiated listing of them. Because *http.ServeMux cannot enumerate
 // its patterns, the registry is the source of truth: routes registered through
 // [Registry.Handle] / [Registry.HandleFunc] are mounted on the mux AND
-// recorded in the listing in one declaration.
+// recorded in the listing in one declaration, and [Registry.HandleNested]
+// extends that promise to a handler that owns its own route table.
 //
 // The zero value is an empty registry ready for [Registry.Handle];
 // [NewRegistry] exists for explicitness at call sites.
@@ -87,6 +91,29 @@ var (
 	// encoding/json v2 refuses to marshal invalid UTF-8, and rejecting at
 	// registration time keeps the listing renderable by construction.
 	errSummaryInvalidUTF8 = errors.New("summary must be valid UTF-8")
+
+	// errMethodInvalidUTF8 rejects route methods that are not valid UTF-8,
+	// for the same json/v2 reason as errSummaryInvalidUTF8.
+	errMethodInvalidUTF8 = errors.New("method must be valid UTF-8")
+
+	// errChildPatternEmpty rejects an empty pattern in a nested manifest: an
+	// unnamed child route cannot be joined to the mount point at all.
+	errChildPatternEmpty = errors.New("nested route pattern must not be empty")
+
+	// errChildPatternNotRelative rejects a child pattern that is a full
+	// ServeMux pattern ("GET /x") instead of a path beneath the mount ("/x"),
+	// which would otherwise be joined into a pattern no mux can parse.
+	errChildPatternNotRelative = errors.New(`nested route pattern must be child-relative, starting with "/"`)
+
+	// errMountNotSubtree rejects a nested registration whose mount cannot
+	// serve descendants: child routes are only reachable beneath a mount
+	// pattern ending in "/", so anything else is a wiring bug, and recording
+	// its manifest would put unreachable routes in the listing.
+	errMountNotSubtree = errors.New(`nested mount pattern must end with "/"`)
+
+	// errNestedRouteDuplicate rejects a manifest row that would render as a
+	// route already in the listing.
+	errNestedRouteDuplicate = errors.New("nested route duplicates a recorded route")
 )
 
 // NewRegistry returns an empty registry ready for [Registry.Handle].
@@ -117,24 +144,84 @@ func (r *Registry) Handle(mux *http.ServeMux, pattern string, handler http.Handl
 		return errHandlerNil
 	}
 
-	if pattern == "" {
-		return errPatternEmpty
-	}
-
-	if !utf8.ValidString(pattern) {
-		return fmt.Errorf("%w: %q", errPatternInvalidUTF8, pattern)
-	}
-
-	if !utf8.ValidString(summary) {
-		return fmt.Errorf("%w: %q", errSummaryInvalidUTF8, summary)
-	}
-
-	err := registerOnMux(mux, pattern, handler)
+	err := validateRoute(pattern, summary)
 	if err != nil {
 		return err
 	}
 
-	r.record(Route{Method: methodOf(pattern), Pattern: pattern, Summary: summary})
+	err = registerOnMux(mux, pattern, handler)
+	if err != nil {
+		return err
+	}
+
+	r.recordAll([]Route{{Method: methodOf(pattern), Pattern: pattern, Summary: summary}})
+
+	return nil
+}
+
+// HandleNested mounts handler on mux under pattern and records both that mount
+// and the manifest of routes handler serves beneath it. It is [Registry.Handle]
+// for a handler that owns its own route table — a sub-mux, or a library UI such
+// as cqrs-htmx's dashboardui — which the registry could otherwise only list as
+// one opaque subtree row.
+//
+// pattern is the subtree mount ("/dashboard/", "GET /dashboard/", ...) and is
+// registered on the mux exactly as [Registry.Handle] registers it: once, with
+// the mount's own handler. child is the handler's manifest, child-relative: a
+// child pattern is a path beneath the mount ("/-/versionz", "/") and the method
+// is carried in Route.Method, matching the shape dashboardui.Routes returns.
+//
+// Child rows are recorded with the mount's path joined to the child pattern:
+// "/dashboard/" + "/-/versionz" records "/dashboard/-/versionz", and a child
+// root "/" records the mount's exact-match form "/dashboard/{$}" (the rule for
+// ServeMux's subtree-versus-root distinction). Nothing else is mounted, so a
+// consumer that overrides one child route elsewhere on the mux — bank-sync
+// rewrites two dashboard CSS assets — keeps working.
+//
+// An empty child manifest records just the mount, exactly like
+// [Registry.Handle]. Child rows are validated like [Registry.Handle] rows, and
+// a mount that cannot serve descendants (a path not ending in "/") or a joined
+// pattern that is already listed is rejected with the pattern named, before
+// anything is mounted. The manifest is the caller's statement about handler's
+// routes; the registry cannot verify it, but recording it at the mount site
+// keeps it next to the wiring instead of in a separate, drift-prone list.
+//
+// Safe for concurrent use.
+func (r *Registry) HandleNested(
+	mux *http.ServeMux,
+	pattern string,
+	handler http.Handler,
+	summary string,
+	child []Route,
+) error {
+	if mux == nil {
+		return errMuxNil
+	}
+
+	if handler == nil {
+		return errHandlerNil
+	}
+
+	err := validateRoute(pattern, summary)
+	if err != nil {
+		return err
+	}
+
+	nested, err := r.nestedRoutes(pattern, child)
+	if err != nil {
+		return err
+	}
+
+	err = registerOnMux(mux, pattern, handler)
+	if err != nil {
+		return err
+	}
+
+	recorded := make([]Route, 0, len(nested)+1)
+	recorded = append(recorded, Route{Method: methodOf(pattern), Pattern: pattern, Summary: summary})
+	recorded = append(recorded, nested...)
+
+	r.recordAll(recorded)
 
 	return nil
 }
@@ -249,26 +336,165 @@ func registerOnMux(mux *http.ServeMux, pattern string, handler http.Handler) err
 	return muxErr
 }
 
-// record publishes route as a new immutable snapshot, retrying when a
-// concurrent record won the publication race.
-func (r *Registry) record(route Route) {
+// recordAll publishes routes as one new immutable snapshot, retrying when a
+// concurrent publication won the race. Recording the mount and its manifest in
+// a single snapshot keeps a nested registration from ever being half-listed.
+func (r *Registry) recordAll(routes []Route) {
+	if len(routes) == 0 {
+		return
+	}
+
 	for {
 		current := r.routes.Load()
 
 		var currentRoutes []Route
-
 		if current != nil {
 			currentRoutes = *current
 		}
 
-		next := make([]Route, 0, len(currentRoutes)+1)
+		next := make([]Route, 0, len(currentRoutes)+len(routes))
 		next = append(next, currentRoutes...)
-		next = append(next, route)
+		next = append(next, routes...)
 
 		if r.routes.CompareAndSwap(current, &next) {
 			return
 		}
 	}
+}
+
+// validateRoute checks the arguments [Registry.Handle] mounts and records.
+func validateRoute(pattern, summary string) error {
+	if pattern == "" {
+		return errPatternEmpty
+	}
+
+	if !utf8.ValidString(pattern) {
+		return fmt.Errorf("%w: %q", errPatternInvalidUTF8, pattern)
+	}
+
+	if !utf8.ValidString(summary) {
+		return fmt.Errorf("%w: %q", errSummaryInvalidUTF8, summary)
+	}
+
+	return nil
+}
+
+// nestedRoutes validates the child manifest and returns the rows to record,
+// each prefixed by the mount's path. Nothing is recorded or mounted here: the
+// caller mounts only after the whole manifest is accepted.
+func (r *Registry) nestedRoutes(pattern string, child []Route) ([]Route, error) {
+	if len(child) == 0 {
+		return nil, nil
+	}
+
+	mountPath := pathOf(pattern)
+	if !strings.HasSuffix(mountPath, "/") {
+		return nil, fmt.Errorf("%w: %q", errMountNotSubtree, pattern)
+	}
+
+	taken := make(map[routeKey]struct{}, len(child))
+	for _, route := range r.Routes() {
+		taken[routeKey{method: route.Method, pattern: route.Pattern}] = struct{}{}
+	}
+
+	nested := make([]Route, 0, len(child))
+
+	for _, route := range child {
+		err := validateNestedRoute(route)
+		if err != nil {
+			return nil, err
+		}
+
+		joined := Route{
+			Method:  route.Method,
+			Pattern: joinNestedPattern(mountPath, route.Pattern),
+			Summary: route.Summary,
+		}
+
+		key := routeKey{method: joined.Method, pattern: joined.Pattern}
+		if _, listed := taken[key]; listed {
+			return nil, fmt.Errorf("%w: %q", errNestedRouteDuplicate, displayPattern(key.method, key.pattern))
+		}
+
+		taken[key] = struct{}{}
+
+		nested = append(nested, joined)
+	}
+
+	return nested, nil
+}
+
+// validateNestedRoute checks one child-relative manifest row.
+func validateNestedRoute(route Route) error {
+	if route.Pattern == "" {
+		return errChildPatternEmpty
+	}
+
+	if !strings.HasPrefix(route.Pattern, "/") {
+		return fmt.Errorf("%w: %q", errChildPatternNotRelative, route.Pattern)
+	}
+
+	if !utf8.ValidString(route.Pattern) {
+		return fmt.Errorf("%w: %q", errPatternInvalidUTF8, route.Pattern)
+	}
+
+	if !utf8.ValidString(route.Method) {
+		return fmt.Errorf("%w: %q", errMethodInvalidUTF8, route.Method)
+	}
+
+	if !utf8.ValidString(route.Summary) {
+		return fmt.Errorf("%w: %q", errSummaryInvalidUTF8, route.Summary)
+	}
+
+	return nil
+}
+
+// routeKey identifies a listing row: two rows with the same method and pattern
+// render as the same endpoint, so they are duplicates regardless of summary.
+type routeKey struct {
+	method  string
+	pattern string
+}
+
+// displayPattern renders a route the way ServeMux writes a pattern: the method,
+// when present, then the path.
+func displayPattern(method, pattern string) string {
+	if method == "" {
+		return pattern
+	}
+
+	return method + " " + pattern
+}
+
+// joinNestedPattern joins a child-relative pattern to the mount's path:
+// "/dashboard/" + "/-/versionz" is "/dashboard/-/versionz", and a child root
+// "/" renders as the mount point's exact-match form "/dashboard/{$}".
+func joinNestedPattern(mountPath, childPattern string) string {
+	mount := strings.TrimSuffix(mountPath, "/")
+
+	if childPattern == "/" {
+		return mount + "/{$}"
+	}
+
+	return mount + "/" + strings.TrimPrefix(childPattern, "/")
+}
+
+// pathOf extracts the path segment of a ServeMux pattern — everything from the
+// first '/' after any method and host — so nested child patterns can be joined
+// to it. It returns "" for a pattern without a '/' (ServeMux rejects those
+// before a route is recorded).
+func pathOf(pattern string) string {
+	rest := pattern
+	if sep := strings.IndexAny(pattern, " \t"); sep >= 0 {
+		rest = strings.TrimLeft(pattern[sep:], " \t")
+	}
+
+	slash := strings.IndexByte(rest, '/')
+	if slash < 0 {
+		return ""
+	}
+
+	return rest[slash:]
 }
 
 // methodOf extracts the method segment of a ServeMux pattern: the first
