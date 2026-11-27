@@ -186,6 +186,7 @@ Plus `Chain()` and `Compose()` (bundle middlewares into one reusable `Middleware
 - `docs/DOMAIN_LANGUAGE.md` — domain glossary.
 - `docs/migrating-to-keyed-rate-limiter.md` — deprecation migration guide.
 - `docs/migrating-to-v1.2.md` — v1.2.0 behavioral-change migration guide.
+- Crush skill [`.agents/skills/httputil/SKILL.md`](.agents/skills/httputil/SKILL.md) — a thin router for agents: a stop rule for projects without an `net/http` server, the go-appkit rule, recipe selection, and links into this README; its links and identifiers are pinned by `skill_refs_test.go`.
 - `docs/integrations/` — integration guides (brotli/zstd, prometheus, samber/do, huma, compose bundles, go-health, go-i18n, language-cookbook, x-text, `otel.md` for the OpenTelemetry tracing lanes, `reverse-proxy.md`, `streaming.md`, `templ-htmx.md`).
 - `docs/architecture-reference.md` — file-by-file export tables, error-classification table, lint profile.
 - `docs/RELEASE.md` (runbook) + `scripts/prerelease-check.sh` — the documented, automated release gates.

@@ -19,7 +19,7 @@ const skillPath = ".agents/skills/httputil/SKILL.md"
 var skillReadmeLinkPattern = regexp.MustCompile(`README\.md#([A-Za-z0-9-]+)`)
 
 // skillSymbolPattern captures qualified library identifiers in prose.
-var skillSymbolPattern = regexp.MustCompile("httputil\\.([A-Z][A-Za-z0-9]*)")
+var skillSymbolPattern = regexp.MustCompile(`httputil\.([A-Z][A-Za-z0-9]*)`)
 
 // TestSkill_LinksResolveToReadmeHeadings pins every README anchor the skill
 // routes to, so the skill cannot point agents at a section that moved.
@@ -157,7 +157,8 @@ func TestSkill_FrontmatterNamesTheFolder(t *testing.T) {
 		t.Errorf("skill frontmatter does not start with `name: httputil`")
 	}
 
-	description := regexp.MustCompile(`(?s)^---\n.*?description: (.*?)\n(?:user-invocable|license|metadata|allowed-tools|---)`).FindStringSubmatch(string(skill))
+	description := regexp.MustCompile(`(?s)^---\n.*?description: (.*?)\n(?:user-invocable|license|metadata|allowed-tools|---)`).
+		FindStringSubmatch(string(skill))
 	if description == nil {
 		t.Fatal("no description in the skill frontmatter")
 	}
