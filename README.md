@@ -64,6 +64,8 @@ Go 1.27+ (the `go` directive requires 1.27.1+ since go-etag v0.5.0).
 go get github.com/larsartmann/httputil
 ```
 
+Build with Go 1.27.4 or later. Earlier 1.27 patch releases carry GO-2026-6859 / CVE-2026-97054 in `http.MaxBytesReader`, which `MaxBodySize` wraps.
+
 ## Quick Start
 
 ```go
@@ -1213,13 +1215,13 @@ When `SameSite` is `None` and `Secure` is false, `CSRFMiddleware` (and `Invalida
 
 ### `ServerConfig` fields
 
-| Field               | Type            | Default   | Description                                               |
-| ------------------- | --------------- | --------- | --------------------------------------------------------- |
-| `Addr`              | `string`        | `":8080"` | Listen address                                            |
-| `ReadTimeout`       | `time.Duration` | `10s`     | Maximum duration for reading the entire request           |
-| `ReadHeaderTimeout` | `time.Duration` | `5s`      | Maximum duration for reading request headers              |
-| `WriteTimeout`      | `time.Duration` | `30s`     | Maximum duration before timing out writes                 |
-| `IdleTimeout`       | `time.Duration` | `60s`     | Maximum time to wait for the next request on a connection |
+| Field               | Type            | Default   | Description                                                                                                                                                        |
+| ------------------- | --------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Addr`              | `string`        | `":8080"` | Listen address                                                                                                                                                     |
+| `ReadTimeout`       | `time.Duration` | `10s`     | Maximum duration for reading the entire request                                                                                                                    |
+| `ReadHeaderTimeout` | `time.Duration` | `5s`      | Maximum duration for reading request headers; keep non-zero on internet-facing servers (slow clients otherwise hold connections open)                              |
+| `WriteTimeout`      | `time.Duration` | `30s`     | Maximum duration for a response write; ends SSE and other streams, so set `0` on a server that streams (see the [streaming guide](docs/integrations/streaming.md)) |
+| `IdleTimeout`       | `time.Duration` | `60s`     | Maximum time to wait for the next request on a connection                                                                                                          |
 
 ## Handling errors from httputil
 

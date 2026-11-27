@@ -52,6 +52,11 @@ func MaxBodySizeMiddleware(cfg MaxBodySizeConfig) Middleware {
 }
 
 // MaxBodySize returns middleware that limits request body size to maxBytes.
+//
+// Build on go1.27.4 or later when using this middleware: it wraps
+// http.MaxBytesReader, which carries GO-2026-6859 / CVE-2026-97054 before
+// that release (an HTTP/1 crash from an unsynchronized write under
+// concurrent body reads and header writes).
 // When the limit is exceeded, the underlying read returns an error and the
 // connection is closed to prevent the client from sending more data. A
 // maxBytes of zero or negative rejects any non-empty body (the empty body is

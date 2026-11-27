@@ -78,13 +78,33 @@ var (
 
 // ServerConfig holds the configuration for an HTTP server.
 type ServerConfig struct {
-	Addr              string
-	TLSConfig         *tls.Config
-	ReadTimeout       time.Duration
+	// Addr is the listen address. DefaultServerConfig sets ":8080"; NewServer
+	// rejects an empty Addr.
+	Addr string
+	// TLSConfig is passed to http.Server when StartTLS is used. ServeTLS
+	// appends h2 to TLSConfig.NextProtos, so do not share one *tls.Config
+	// with a TLS client.
+	TLSConfig *tls.Config
+	// ReadTimeout is the maximum duration for reading an entire request,
+	// header and body. Zero means no timeout. DefaultServerConfig sets 10s.
+	ReadTimeout time.Duration
+	// ReadHeaderTimeout is the maximum duration for reading the request
+	// headers. Zero means no timeout; keep it non-zero on any server
+	// reachable from the internet, because a slow client otherwise holds a
+	// connection open indefinitely. DefaultServerConfig sets 5s.
 	ReadHeaderTimeout time.Duration
-	WriteTimeout      time.Duration
-	IdleTimeout       time.Duration
-	ShutdownTimeout   time.Duration
+	// WriteTimeout is the maximum duration before a response write times
+	// out, measured from the end of the request header read. It ends any
+	// response that runs longer, including SSE and other streams: set it to
+	// zero on a server that streams. DefaultServerConfig sets 30s.
+	WriteTimeout time.Duration
+	// IdleTimeout is the maximum time to wait for the next request on a
+	// keep-alive connection. Zero uses ReadTimeout. DefaultServerConfig sets 60s.
+	IdleTimeout time.Duration
+	// ShutdownTimeout is how long Shutdown waits for in-flight requests
+	// when called without its own deadline. Zero means no wait.
+	// DefaultServerConfig sets 30s.
+	ShutdownTimeout time.Duration
 }
 
 // DefaultServerConfig returns a ServerConfig with sensible production defaults.
