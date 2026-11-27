@@ -13,6 +13,7 @@ Start with a [recipe by service shape](#recipes-by-service-shape); it is a compl
 ## Contents
 
 - [Who it is for](#who-it-is-for)
+- [Why httputil](#why-httputil)
 - [Modules and dependencies](#modules-and-dependencies)
 - [Install](#install)
 - [Quick Start](#quick-start)
@@ -44,6 +45,37 @@ Do not use it when:
 - The service already runs on [go-appkit](https://github.com/LarsArtmann/go-appkit). Its preset installs the core chain (Recovery, RequestID, Logging, Timeout, SecurityHeaders) for you; add only what is missing through `ServiceConfig.ExtraMiddlewares`, and do not add the core chain a second time.
 
 The name is unrelated to Go's standard `net/http/httputil` package; this module lives at `github.com/larsartmann/httputil`.
+
+## Why httputil
+
+Four claims, each backed by something you can check in this repository:
+
+- **Misconfiguration is caught before traffic.** Every config has `Validate()`, and the errors carry a code, a family and a fix (`cors.credentials_with_wildcard_origin`, Rejection). See [Handling errors](#handling-errors-from-httputil).
+- **The chain is tested as a chain.** `httpspec.Run(t, handler)` runs 19 standard specs against your composed handler, and the four [recipes](#recipes-by-service-shape) are examples that `go test` executes.
+- **The security-critical pieces are included, not left to you.** CSRF (nosurf), CSP nonces, trusted-proxy client IP, decompression bomb protection and body limits ship in the one import.
+- **The v1 surface is frozen mechanically.** An `apidiff` gate compares every push against the released export data ([stability contract](docs/v1-stability.md)), and response-transforming middleware carries round-trip fuzz invariants.
+
+How it compares, from each project's own README (read 2026-11-27; cells not stated there are left out):
+
+| Need                                         | Standard library `net/http`       | `go-chi/chi` (`chi/middleware`)                                 | httputil                                                                  |
+| -------------------------------------------- | --------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Middleware signature                         | `func(http.Handler) http.Handler` | Same, "100% compatible with net/http"                           | Same                                                                      |
+| Router                                       | `http.ServeMux`                   | Pattern router (chi's core)                                     | None; use `http.ServeMux` or any router                                   |
+| Panic recovery, request ID, timeout, logging | Hand-write                        | `Recoverer`, `RequestID`, `Timeout`, `Logger`                   | `Recovery`, `RequestID`, `Timeout`, `Logging`                             |
+| Response compression                         | Hand-write                        | `Compress` (gzip)                                               | `Compression` (gzip and deflate, q-value negotiation, pluggable encoders) |
+| Rate limiting                                | Hand-write                        | `Throttle`: a ceiling on concurrent requests                    | `KeyedRateLimiterMiddleware`: per-key budget with `Retry-After`           |
+| Client IP behind a proxy                     | Hand-write                        | `ClientIPFromXFF` and related; `RealIP` deprecated as spoofable | `ClientIP`, plus `ParseTrustedProxies` for decisions                      |
+| CORS                                         | Hand-write                        | Not listed in its middleware table                              | `CORS` with preflights and a validated config                             |
+| CSRF protection                              | Hand-write                        | Not listed                                                      | `CSRFMiddleware` (nosurf) with HTMX helpers                               |
+| Security headers, CSP nonce                  | Hand-write                        | Not listed                                                      | `SecurityHeaders`, `Nonce`                                                |
+| Request decompression, body size limit       | Hand-write                        | `AllowContentType`; no decompression                            | `Decompression` with bomb protection, `MaxBodySize`                       |
+| Health endpoints                             | Hand-write                        | `Heartbeat`                                                     | `/health`, `/health/live`, `/health/ready` with a readiness probe         |
+| Server lifecycle with graceful shutdown      | Hand-write                        | Not listed                                                      | `NewServer`, `Shutdown`                                                   |
+| Behavioral spec suite for your tests         | None                              | None listed                                                     | `httpspec.Run` (19 standard and 15 opt-in specs)                          |
+| Config validation with classified errors     | None                              | None listed                                                     | `Validate()` on every config, typed error codes                           |
+| Dependencies                                 | None                              | "No external dependencies"                                      | Four (see below)                                                          |
+
+Choose chi when you want its router. Choose httputil when you want the browser-facing and safety pieces next to the standard `ServeMux`, or next to any router; the two compose, since both use the standard middleware signature.
 
 ## Modules and dependencies
 
