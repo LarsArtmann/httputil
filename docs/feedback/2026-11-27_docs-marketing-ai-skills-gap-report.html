@@ -1963,6 +1963,14 @@
           </p>
           <ul>
             <li>
+              <strong>2026-11-27, 18:40, after execution.</strong> Every finding D1 to D10, M1 to M7 and S1 to S6 is closed by
+              the execution appendix of the plan
+              (<a href="../planning/2026-11-27_09-48_docs-marketing-skill-front-door-pareto-plan.md">section 11</a>) or parked on a
+              TODO_LIST or ROADMAP row with a named owner gate. One claim above is corrected by a measurement: an SSE event
+              below <code>MinSize</code> (512 bytes) passes through <code>Compression</code> uncompressed; only a larger event
+              is gzipped, and a flushed event arrives either way (<code>streaming_guide_test.go</code>).
+            </li>
+<li>
               D2 and section 08, row 2: <code>text/event-stream</code> is not in
               <code>DefaultIncompressibleTypes()</code>. An event stream is compressed by default; two consumers add
               the type to <code>IncompressibleTypes</code> themselves. The earlier text said the default list covered

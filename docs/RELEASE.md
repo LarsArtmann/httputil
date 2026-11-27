@@ -30,6 +30,17 @@ go test $(go list ./... | grep -v /scripts/) -coverprofile=coverage.out
 go tool cover -func=coverage.out | go run ./scripts/coverage-threshold 95
 ```
 
+Then refresh the badge and the quoted numbers from the root package alone
+(the badge is root-scoped; a multi-package profile would read lower):
+
+```bash
+go test -race -coverprofile=coverage-root.out .
+bash scripts/update-coverage-badge.sh coverage-root.out README.md
+```
+
+Record the per-package totals of that run in the README Quality Gates
+table and in the FEATURES.md coverage headline if they moved.
+
 Library packages only: the `scripts/` dev-tooling packages have no tests (or test themselves) and would drag the total below the gate. The checker exits nonzero below 95% (the documented gate threshold) and fails loudly on malformed reports.
 
 ### 4. govulncheck

@@ -4,7 +4,7 @@
 - **Input:** the gap report [docs/feedback/2026-11-27_docs-marketing-ai-skills-gap-report.html](../feedback/2026-11-27_docs-marketing-ai-skills-gap-report.html) (41 consumer reviews, 40 projects), plus the Step 0 reads: `TODO_LIST.md`, `ROADMAP.md`, and the plans of 2026-11-02 and 2026-10-15 (agents slim outline, httpspec docs-site scoping).
 - **Owner rulings in force:** a new Go HTTP service starts on go-appkit (2026-11-21); AGENTS.md slimming waits on ruling T7; the website program gates the docs-site page; consumer remediation stays read-only until the fix-PR ruling; httpspec is "push discovery, not retire".
 - **Skill:** pareto-planning (Step 0 to 4). User overrides, same as the 2026-11-02 plan: fine-granularity cap 12 min (not 15); output is `.md` with a mermaid graph (not HTML); commit AND push explicitly requested.
-- **State:** plan only. Nothing below has been executed; execution starts on the owner's go, at T01.
+- **State:** executed 2026-11-27, 13:10 to 18:40 CET, on the owner's "get it all done". Section 11 is the dated execution appendix with the close-out table; deviations from the plan are listed there.
 
 ---
 
@@ -412,3 +412,47 @@ Per task: read the cited lines, edit, run the task's verification micro-step, co
 ---
 
 _Point-in-time plan. When stale, annotate (docs-health ANNOTATE); harvest open items into the living backlog rather than re-planning from scratch._
+
+---
+
+## 11. Execution appendix (2026-11-27)
+
+All 22 tasks ran. Order followed the run column. Verification at the end: `go test -race ./...` green for the root module and `server_timing`, `golangci-lint run` 0 issues, snippet gate, changelog links and `scripts/pre-sweep-check.sh` green.
+
+### Close-out table
+
+| Finding or ask                                                                                                 | Outcome             | Where                                                                                                                                                               |
+| -------------------------------------------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1 no recipes by service shape                                                                                 | Done                | `Example_recipes_{loopbackTool,browserApp,jsonApi,streaming}`; README `### Recipes by service shape`; `readme_recipes_test.go`                                      |
+| D2 SSE and streaming undocumented                                                                              | Done                | `docs/integrations/streaming.md`; five pin tests in `streaming_guide_test.go`; `ServerConfig` field comments                                                        |
+| D3 no module map, dependency cost unexplained                                                                  | Done                | README `## Modules and dependencies`                                                                                                                                |
+| D4 no "is this for me" guidance                                                                                | Done                | README `## Who it is for`, `## Before you hand-roll`, `## Not included`; skill stop rule                                                                            |
+| D5 reverse-proxy guidance scattered                                                                            | Done                | `docs/integrations/reverse-proxy.md`; links from Client IP, Rate Limiting and CSRF sections                                                                         |
+| D6 Chain, Compose, MiddlewareStack selection rule                                                              | Done                | README `### Middleware Chaining`                                                                                                                                    |
+| D7 security guidance late or misplaced                                                                         | Done                | Ordering fix, production checklist, templ guide, doc comments                                                                                                       |
+| D8 guides unreachable, API surface incomplete                                                                  | Done                | API table rebuilt with a Guide column and 29 new rows; Body Size Limit and Request Metrics sections; unlinked guides linked                                         |
+| D9 stale living docs                                                                                           | Done                | `RegisterHealth` row, FEATURES docs list, `doc.go`, DOMAIN_LANGUAGE ETag and `RateLimit()` rows; ROADMAP Current Position                                           |
+| D10 README order fails the validator, silences `request_id`                                                    | Done                | Ordering block, diagram, placement rules, Quick Start, Framework sample                                                                                             |
+| M1 to M7 (reason to choose, scope read, chain advertised, httpspec hidden, funnel, quiet releases, no website) | Done except website | `## Why httputil` with a source-verified comparison; httpspec pack table with pinned counts; `### What's new since your pin`; website and diagrams stay owner-gated |
+| S1 to S6 (agent failures)                                                                                      | Done                | `.agents/skills/httputil/SKILL.md`, symlinked into `~/.config/crush/skills`; `skill_refs_test.go`; eval iteration 1                                                 |
+| Ten feature asks                                                                                               | Parked              | ROADMAP "Feature asks from the 41 consumer reviews" with sources; "Not included" in the README                                                                      |
+| CORS `Validate()` hole (S2)                                                                                    | Done                | `cors.credentials_with_wildcard_origin`; CHANGELOG `[Unreleased]` Fixed; `docs/v1-stability.md` note                                                                |
+| Cross-repo stale skill lines (S3)                                                                              | Done                | SKILLS `226f1e1`, cqrs-htmx `bf4a05b7` (committed, not pushed)                                                                                                      |
+| Website, SVG embeds, badge scope, AGENTS slimming, consumer remediation                                        | Parked              | TODO_LIST rows L28, L32, L34, L38, L39, linked not duplicated                                                                                                       |
+| Release cut, zero-dependency split, `text/event-stream` default, tag cadence                                   | Parked              | TODO_LIST release row; ROADMAP open questions                                                                                                                       |
+
+### Deviations from the plan
+
+- **Commit granularity.** The auto-commit daemon swept most edits into heuristic commits before deliberate commits could land (18 unpushed commits at the end, mixed with one parallel writer's `endpoints/` work). No consolidation was attempted because not every unpushed commit is this session's.
+- **Recipes live in `package httputil_test`**, not the same package: a test file cannot import its own package. The README mirror test strips nothing; the README blocks carry the `httputil.` prefix and the examples import the module.
+- **Streaming guide finding, corrected while writing.** The report's amendment said SSE is compressed by default. Measured: an event below `MinSize` (512 bytes) passes uncompressed, a larger one is gzipped, and flushed events arrive either way. The guide and the ROADMAP question state the measured behavior.
+- **templ guide.** `CSRFTokenHXHeaders` returns a complete `hx-headers='...'` attribute, so it cannot go into a templ attribute; the guide shows the two forms that compile with templ v0.3.1123.
+- **Skill eval (T16).** Six subagent runs, all completed. Result: 11 assertions, baseline 10 pass, skill arm 11 pass. Both arms read the new README, so the build prompts pass in both arms; the one measurable difference is the no-server prompt (12 lines against 50, no capability list). Triggering was not tested. Details: `.agents/skills/httputil/evals/iteration-1/grading.json`.
+- **Coverage numbers moved** from 98.7 / 98.4 to 98.3 / 97.3 on go1.27.3. A worktree of `cc3c609` measures the same, so this is the toolchain, not this session's code. README badge, Quality Gates and FEATURES carry the new numbers with the date.
+- **Consumer counts** re-measured: 65 consumers, 258 pins, 1,835 call sites (was 65 / 201 / 1,475 on 2026-10-15). The README line is labelled same-author fleet.
+
+### Not done, and why
+
+- **New-session trigger probe of the skill (b7, v6).** A session cannot start a sibling session. Verified instead: the symlink resolves (`readlink -f`), and the four guard tests pass.
+- **`endpoints` module tests are red, from a parallel writer.** `TestHandleNested_DuplicateOfRecordedRoute_ReturnsErrorNamingIt` fails on master in `endpoints/nested_test.go`; `endpoints/endpoints.go` and `nested_test.go` were changed by daemon commits at 16:49 and 17:05 during this session, not by it. Untouched here; flagged for that writer.
+- **Comparison table covers chi only.** `gorilla/middleware` returned 404 on the GitHub README endpoint and `agentic_fetch` was out of credit, so those cells were omitted rather than written from memory.
