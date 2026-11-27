@@ -40,9 +40,9 @@ func main() {
     handler := httputil.Chain(
         mux,
         httputil.Recovery(slog.Default()),
+        httputil.RequestID(httputil.DefaultRequestIDConfig()),
         httputil.Logging(slog.Default()),
         httputil.Timeout(30 * time.Second),
-        httputil.RequestID(httputil.DefaultRequestIDConfig()),
         httputil.SecurityHeaders(httputil.DefaultSecurityHeadersConfig()),
         httputil.CORS(httputil.DefaultCORSConfig()),
     )
@@ -50,6 +50,8 @@ func main() {
     http.ListenAndServe(":8080", handler)
 }
 ```
+
+`RequestID` comes before `Logging` so the log line carries `request_id`. For a complete chain for your kind of service, start from the [recipes by service shape](#recipes-by-service-shape).
 
 ### Recipes by service shape
 
@@ -377,6 +379,13 @@ handler := httputil.Chain(
 // Execution: CORS → auth → logging → mux
 ```
 
+Which tool to reach for:
+
+- A local closure (`func(next http.Handler) http.Handler`) for one handler or one route.
+- `Chain(handler, ...)` for a fixed list you write once, as above.
+- `Compose(...)` when the same bundle is applied to several handlers or nested inside another chain.
+- `NewMiddlewareStack().Add(name, middleware)` + `Validate()` + `Build(handler)` when the list is assembled from several places or you want the ordering check. The [recipes](#recipes-by-service-shape) use this form.
+
 ### Behavioral Spec Suite
 
 Validate any `http.Handler` against standard HTTP conventions with a single call. The `httpspec` subpackage runs 19 behavioral specs as parallel subtests.
@@ -651,14 +660,19 @@ These handlers are the zero-dependency floor. For real probes — critical/non-c
 Double-submit cookie CSRF protection via [justinas/nosurf](https://github.com/justinas/nosurf) with HTMX-aware helpers.
 
 ```go
-handler := httputil.CSRFMiddleware(httputil.CSRFConfig{})(mux)
+handler := httputil.CSRFMiddleware(httputil.CSRFConfig{
+    Secure:   true,
+    SameSite: http.SameSiteLaxMode,
+})(mux)
 ```
+
+The zero value `CSRFConfig{}` sets `Secure: false`. Use it only for a plain-HTTP loopback service; a browser on HTTPS drops the cookie and every state-changing request fails.
 
 For HTMX, pair with `CSRFResponseHeaderMiddleware` to automatically set the token in response headers:
 
 ```go
 handler := httputil.Chain(mux,
-    httputil.CSRFMiddleware(httputil.CSRFConfig{}),
+    httputil.CSRFMiddleware(httputil.CSRFConfig{}), // plain-HTTP loopback only; see above
     httputil.CSRFResponseHeaderMiddleware,
 )
 ```
@@ -776,7 +790,7 @@ The default matcher falls back by primary subtag (`de-AT` serves `de`); supply a
 handler := httputil.Chain(
     mux,
     httputil.CORS(httputil.DefaultCORSConfig()), // outermost: answers preflights
-    httputil.CSRFMiddleware(httputil.CSRFConfig{}),
+    httputil.CSRFMiddleware(httputil.CSRFConfig{Secure: true, SameSite: http.SameSiteLaxMode}),
     httputil.Language(cfg),
     etagMiddleware, // innermost of the pair: hashes AFTER language selection
 )
@@ -1053,23 +1067,36 @@ Conventions:
 
 ```go
 handler := Chain(mux,
-    Logging(logger),          // outermost — logs first, sees final status
-    Recovery(logger),         // catches panics before they reach Logging
-    Timeout(30*time.Second),  // enforces deadline
-    RequestID(DefaultRequestIDConfig()),
+    Recovery(logger),                  // outermost: the position MiddlewareStack.Validate() requires
+    RequestID(DefaultRequestIDConfig()), // before Logging: the log line carries request_id
+    Logging(logger),
+    Timeout(30*time.Second),           // enforces deadline
     SecurityHeaders(DefaultSecurityHeadersConfig()),
-    Nonce(DefaultNonceConfig()), // after SecurityHeaders so nonce CSP wins
+    Nonce(DefaultNonceConfig()),       // after SecurityHeaders so nonce CSP wins
     CORS(DefaultCORSConfig()),
 )
 ```
+
+Two facts behind the first three lines, both pinned by the `Example_recipes_*` tests: `MiddlewareStack.Validate()` rejects any chain in which `Recovery` is not first (`stack.recovery_not_first`), and `Logging` only logs `request_id` when `RequestID` runs outside it, because the ID travels on the inner request.
 
 **Ordering at a glance** (outermost first):
 
 ```mermaid
 flowchart LR
-    A[Logging] --> B[Recovery] --> C[Timeout] --> D[RequestID] --> E[SecurityHeaders]
-    E --> F[Nonce] --> G[CORS] --> H[Decompression] --> I[MaxBodySize] --> J[Compression] --> K[ETag] --> M[Mux]
+    A[Recovery] --> B[RequestID] --> C[Logging] --> D[Timeout] --> E[SecurityHeaders]
+    E --> F[Nonce] --> G[CORS] --> H[KeyedRateLimiter] --> I[Decompression] --> J[MaxBodySize]
+    J --> K[CSRF] --> L[Compression] --> M[ETag] --> N[Mux]
 ```
+
+**Placement rules:**
+
+- `Recovery` is outermost. `RequestID` sits directly inside it, outside `Logging`.
+- `Nonce` runs inside `SecurityHeaders`, so the nonce-bearing CSP replaces any static policy.
+- `CORS` stays outside the limiter and `CSRF`, so preflights are answered without spending a token.
+- `Decompression` runs outside `MaxBodySize`, so the cap applies to decompressed bytes.
+- `MaxBodySize` runs outside `CSRF`, so oversized bodies are rejected before a token check reads them.
+- `ETag` runs inside `Compression` (see below) and inside `Language` (see [Content Language Negotiation](#content-language-negotiation)).
+- Leave out `Timeout` on streaming routes; a deadline ends the stream.
 
 **Decompression** should be placed outer so downstream middleware (e.g., `MaxBodySize`) sees the decompressed body size:
 
@@ -1117,6 +1144,7 @@ huma.Get(api, "/things/{id}", getThing) // huma: types, validation, OpenAPI
 
 handler := httputil.Chain(router, // httputil: compression, security, logging
     httputil.Recovery(slog.Default()),
+    httputil.RequestID(httputil.DefaultRequestIDConfig()),
     httputil.Logging(slog.Default()),
     httputil.Compression(httputil.DefaultCompressionConfig()),
     httputil.SecurityHeaders(httputil.DefaultSecurityHeadersConfig()),
