@@ -38,7 +38,10 @@ func Example_recipes_loopbackTool() {
 		stack.Add(httputil.MiddlewareLogging, httputil.Logging(logger)),
 		// Timeout bounds handler work; it writes no response itself.
 		stack.Add(httputil.MiddlewareTimeout, httputil.Timeout(30*time.Second)),
-		stack.Add(httputil.MiddlewareSecurityHeaders, httputil.SecurityHeaders(httputil.DefaultSecurityHeadersConfig())),
+		stack.Add(
+			httputil.MiddlewareSecurityHeaders,
+			httputil.SecurityHeaders(httputil.DefaultSecurityHeadersConfig()),
+		),
 	)
 	if err != nil {
 		fmt.Println("add:", err)
@@ -91,7 +94,10 @@ func Example_recipes_browserApp() {
 		stack.Add(httputil.MiddlewareRequestID, httputil.RequestID(httputil.DefaultRequestIDConfig())),
 		stack.Add(httputil.MiddlewareLogging, httputil.Logging(logger)),
 		stack.Add(httputil.MiddlewareTimeout, httputil.Timeout(30*time.Second)),
-		stack.Add(httputil.MiddlewareSecurityHeaders, httputil.SecurityHeaders(httputil.DefaultSecurityHeadersConfig())),
+		stack.Add(
+			httputil.MiddlewareSecurityHeaders,
+			httputil.SecurityHeaders(httputil.DefaultSecurityHeadersConfig()),
+		),
 		// Nonce inside SecurityHeaders, so the nonce-bearing CSP replaces any static policy.
 		stack.Add(httputil.MiddlewareNonce, httputil.Nonce(httputil.DefaultNonceConfig())),
 		// CORS outside the limiter and CSRF, so preflights are answered without spending a token.
@@ -219,7 +225,10 @@ func Example_recipes_streaming() {
 		stack.Add(httputil.MiddlewareRecovery, httputil.Recovery(logger)),
 		stack.Add(httputil.MiddlewareRequestID, httputil.RequestID(httputil.DefaultRequestIDConfig())),
 		stack.Add(httputil.MiddlewareLogging, httputil.Logging(logger)),
-		stack.Add(httputil.MiddlewareSecurityHeaders, httputil.SecurityHeaders(httputil.DefaultSecurityHeadersConfig())),
+		stack.Add(
+			httputil.MiddlewareSecurityHeaders,
+			httputil.SecurityHeaders(httputil.DefaultSecurityHeadersConfig()),
+		),
 		stack.Add(httputil.MiddlewareCORS, httputil.CORS(cors)),
 		stack.Add(httputil.MiddlewareCompression, httputil.Compression(compression)),
 	)

@@ -51,6 +51,264 @@ func main() {
 }
 ```
 
+### Recipes by service shape
+
+Each recipe below is a complete middleware chain. They are godoc examples (`Example_recipes_*`) that `go test` executes: every chain passes `MiddlewareStack.Validate()` and its log line carries `request_id`. A test pins these blocks to the examples, so copy them as they are. `Add` order is outermost first.
+
+To check a handler against standard HTTP behavior, wrap it in `httpspec.Run(t, handler)` (see [Behavioral Spec Suite](#behavioral-spec-suite)).
+
+#### Loopback tool, daemon or internal job
+
+Use when: the only callers are this process or localhost. Nothing is browser-facing, so there is no CORS, CSRF or nonce.
+
+<!-- mirrors: Example_recipes_loopbackTool -->
+```go
+var logs bytes.Buffer
+logger := slog.New(slog.NewTextHandler(&logs, nil))
+
+stack := httputil.NewMiddlewareStack()
+err := errors.Join(
+	// Recovery first: MiddlewareStack.Validate() rejects any other position.
+	stack.Add(httputil.MiddlewareRecovery, httputil.Recovery(logger)),
+	// RequestID inside Recovery and outside Logging, so every log line carries request_id.
+	stack.Add(httputil.MiddlewareRequestID, httputil.RequestID(httputil.DefaultRequestIDConfig())),
+	stack.Add(httputil.MiddlewareLogging, httputil.Logging(logger)),
+	// Timeout bounds handler work; it writes no response itself.
+	stack.Add(httputil.MiddlewareTimeout, httputil.Timeout(30*time.Second)),
+	stack.Add(
+		httputil.MiddlewareSecurityHeaders,
+		httputil.SecurityHeaders(httputil.DefaultSecurityHeadersConfig()),
+	),
+)
+if err != nil {
+	fmt.Println("add:", err)
+}
+
+if err = stack.Validate(); err != nil {
+	fmt.Println("validate:", err)
+}
+
+handler := stack.Build(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	w.WriteHeader(http.StatusOK)
+}))
+
+rec := httptest.NewRecorder()
+handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+
+fmt.Println("status:", rec.Code)
+fmt.Println("request_id_logged:", strings.Contains(logs.String(), "request_id="))
+
+// Output:
+// status: 200
+// request_id_logged: true
+```
+
+#### Server-rendered or HTMX application
+
+Use when: The loopback core plus everything a browser sends: cross-origin policy, CSP nonce, rate limit, body decompression and cap, CSRF, compression.
+
+<!-- mirrors: Example_recipes_browserApp -->
+```go
+var logs bytes.Buffer
+logger := slog.New(slog.NewTextHandler(&logs, nil))
+
+cors := httputil.DefaultCORSConfig()
+// The default allows every origin; listing origins does not switch that off.
+cors.AllowAllOrigins = false
+cors.AllowedOrigins = []string{"https://app.example.com"}
+
+limiter := httputil.DefaultKeyedRateLimiterConfig()
+limiter.MaxKeys = recipeTrackedKeys
+limiter.TTL = recipeKeyTTL
+
+csrf := httputil.CSRFConfig{
+	Secure:   true,
+	SameSite: http.SameSiteLaxMode,
+	// A TLS-terminating proxy sets X-Forwarded-Proto; naming it lets the origin check trust that header.
+	TrustedProxies: []string{"127.0.0.1"},
+}
+
+stack := httputil.NewMiddlewareStack()
+err := errors.Join(
+	stack.Add(httputil.MiddlewareRecovery, httputil.Recovery(logger)),
+	stack.Add(httputil.MiddlewareRequestID, httputil.RequestID(httputil.DefaultRequestIDConfig())),
+	stack.Add(httputil.MiddlewareLogging, httputil.Logging(logger)),
+	stack.Add(httputil.MiddlewareTimeout, httputil.Timeout(30*time.Second)),
+	stack.Add(
+		httputil.MiddlewareSecurityHeaders,
+		httputil.SecurityHeaders(httputil.DefaultSecurityHeadersConfig()),
+	),
+	// Nonce inside SecurityHeaders, so the nonce-bearing CSP replaces any static policy.
+	stack.Add(httputil.MiddlewareNonce, httputil.Nonce(httputil.DefaultNonceConfig())),
+	// CORS outside the limiter and CSRF, so preflights are answered without spending a token.
+	stack.Add(httputil.MiddlewareCORS, httputil.CORS(cors)),
+	stack.Add(httputil.MiddlewareKeyedRateLimit, httputil.KeyedRateLimiterMiddleware(limiter)),
+	// Decompression outside MaxBodySize, so the cap applies to the decompressed bytes.
+	stack.Add(httputil.MiddlewareDecompression, httputil.Decompression(httputil.DefaultDecompressionConfig())),
+	// MaxBodySize outside CSRF, so oversized bodies are rejected before any token check reads them.
+	stack.Add("max-body-size", httputil.MaxBodySize(recipeMaxBodyBytes)),
+	stack.Add(httputil.MiddlewareCSRF, httputil.CSRFMiddleware(csrf)),
+	stack.Add(httputil.MiddlewareCompression, httputil.Compression(httputil.DefaultCompressionConfig())),
+)
+if err != nil {
+	fmt.Println("add:", err)
+}
+
+if err = stack.Validate(); err != nil {
+	fmt.Println("validate:", err)
+}
+
+handler := stack.Build(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	w.WriteHeader(http.StatusOK)
+}))
+
+req := httptest.NewRequest(http.MethodGet, "/", nil)
+req.Header.Set("Origin", "https://app.example.com")
+rec := httptest.NewRecorder()
+handler.ServeHTTP(rec, req)
+
+fmt.Println("status:", rec.Code)
+fmt.Println("allow_origin:", rec.Header().Get("Access-Control-Allow-Origin"))
+fmt.Println("request_id_logged:", strings.Contains(logs.String(), "request_id="))
+
+// Output:
+// status: 200
+// allow_origin: https://app.example.com
+// request_id_logged: true
+```
+
+#### JSON API called cross-origin by browsers
+
+Use when: No HTML, so no nonce and no cookie-based CSRF; clients are keyed by the IP behind the trusted proxy.
+
+<!-- mirrors: Example_recipes_jsonApi -->
+```go
+var logs bytes.Buffer
+logger := slog.New(slog.NewTextHandler(&logs, nil))
+
+cors := httputil.DefaultCORSConfig()
+// The default allows every origin; listing origins does not switch that off.
+cors.AllowAllOrigins = false
+cors.AllowedOrigins = []string{"https://app.example.com"}
+
+security := httputil.DefaultSecurityHeadersConfig()
+security.StrictTransportSecurity = httputil.RecommendedHSTS
+
+// Forwarded headers are honored only when they come from these proxies.
+clientKey, keyErr := httputil.KeyExtractorFromTrustedClientIP([]string{"10.0.0.0/8"})
+if keyErr != nil {
+	fmt.Println("key:", keyErr)
+}
+
+limiter := httputil.DefaultKeyedRateLimiterConfig()
+limiter.KeyExtractor = clientKey
+
+stack := httputil.NewMiddlewareStack()
+err := errors.Join(
+	stack.Add(httputil.MiddlewareRecovery, httputil.Recovery(logger)),
+	stack.Add(httputil.MiddlewareRequestID, httputil.RequestID(httputil.DefaultRequestIDConfig())),
+	stack.Add(httputil.MiddlewareLogging, httputil.Logging(logger)),
+	stack.Add(httputil.MiddlewareTimeout, httputil.Timeout(30*time.Second)),
+	stack.Add(httputil.MiddlewareSecurityHeaders, httputil.SecurityHeaders(security)),
+	stack.Add(httputil.MiddlewareCORS, httputil.CORS(cors)),
+	stack.Add(httputil.MiddlewareKeyedRateLimit, httputil.KeyedRateLimiterMiddleware(limiter)),
+	stack.Add(httputil.MiddlewareDecompression, httputil.Decompression(httputil.DefaultDecompressionConfig())),
+	stack.Add("max-body-size", httputil.MaxBodySize(recipeMaxBodyBytes)),
+	stack.Add(httputil.MiddlewareCompression, httputil.Compression(httputil.DefaultCompressionConfig())),
+)
+if err != nil {
+	fmt.Println("add:", err)
+}
+
+if err = stack.Validate(); err != nil {
+	fmt.Println("validate:", err)
+}
+
+handler := stack.Build(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	w.WriteHeader(http.StatusOK)
+}))
+
+req := httptest.NewRequest(http.MethodGet, "/", nil)
+req.Header.Set("Origin", "https://app.example.com")
+rec := httptest.NewRecorder()
+handler.ServeHTTP(rec, req)
+
+fmt.Println("status:", rec.Code)
+fmt.Println("hsts:", rec.Header().Get("Strict-Transport-Security"))
+fmt.Println("request_id_logged:", strings.Contains(logs.String(), "request_id="))
+
+// Output:
+// status: 200
+// hsts: max-age=31536000; includeSubDomains
+// request_id_logged: true
+```
+
+#### Server-sent events and other long-lived responses
+
+Use when: No `Timeout` (a deadline would end the stream), `WriteTimeout` zero, `text/event-stream` kept out of compression.
+
+<!-- mirrors: Example_recipes_streaming -->
+```go
+var logs bytes.Buffer
+logger := slog.New(slog.NewTextHandler(&logs, nil))
+
+// DefaultServerConfig sets WriteTimeout to 30s; zero lets a stream run.
+server := httputil.DefaultServerConfig()
+server.WriteTimeout = 0
+
+cors := httputil.DefaultCORSConfig()
+// The default allows every origin; listing origins does not switch that off.
+cors.AllowAllOrigins = false
+cors.AllowedOrigins = []string{"https://app.example.com"}
+
+compression := httputil.DefaultCompressionConfig()
+compression.IncompressibleTypes = append(httputil.DefaultIncompressibleTypes(), "text/event-stream")
+
+stack := httputil.NewMiddlewareStack()
+err := errors.Join(
+	stack.Add(httputil.MiddlewareRecovery, httputil.Recovery(logger)),
+	stack.Add(httputil.MiddlewareRequestID, httputil.RequestID(httputil.DefaultRequestIDConfig())),
+	stack.Add(httputil.MiddlewareLogging, httputil.Logging(logger)),
+	stack.Add(
+		httputil.MiddlewareSecurityHeaders,
+		httputil.SecurityHeaders(httputil.DefaultSecurityHeadersConfig()),
+	),
+	stack.Add(httputil.MiddlewareCORS, httputil.CORS(cors)),
+	stack.Add(httputil.MiddlewareCompression, httputil.Compression(compression)),
+)
+if err != nil {
+	fmt.Println("add:", err)
+}
+
+if err = stack.Validate(); err != nil {
+	fmt.Println("validate:", err)
+}
+
+handler := stack.Build(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	for _, event := range []string{"first", "second"} {
+		fmt.Fprintf(w, "data: %s\n\n", event)
+		w.(http.Flusher).Flush()
+	}
+}))
+
+req := httptest.NewRequest(http.MethodGet, "/events", nil)
+req.Header.Set("Accept-Encoding", "gzip")
+rec := httptest.NewRecorder()
+handler.ServeHTTP(rec, req)
+
+fmt.Println("write_timeout:", server.WriteTimeout)
+fmt.Println("content_type:", rec.Header().Get("Content-Type"))
+fmt.Println("body:", strings.ReplaceAll(strings.TrimSpace(rec.Body.String()), "\n", " | "))
+fmt.Println("request_id_logged:", strings.Contains(logs.String(), "request_id="))
+
+// Output:
+// write_timeout: 0s
+// content_type: text/event-stream
+// body: data: first |  | data: second
+// request_id_logged: true
+```
+
 ## Features
 
 ### CORS Middleware
