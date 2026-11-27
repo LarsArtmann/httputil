@@ -6,9 +6,53 @@
 ![govulncheck](https://img.shields.io/badge/govulncheck-clean-brightgreen)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Composable HTTP middleware, utility primitives, and server lifecycle helpers for Go — CORS, client IP extraction, response recording, middleware chaining, security headers, CSP nonce support, request ID, panic recovery, timeout enforcement, structured logging, response compression, request body decompression with bomb protection, ETag conditional requests (via go-etag composition), W3C Server-Timing, CSRF protection (nosurf), keyed rate limiting, content-language negotiation, configurable HTTP server, standard health checks, and — from the separate `endpoints` module — a self-describing `/endpoints` route listing.
+Every Go HTTP service needs the same pieces before its first route: panic recovery, request IDs, structured logging, a timeout and security headers. httputil gives them to you in one import, with configs validated at construction and every middleware checked by a behavioral spec suite. Around that core it ships the browser-facing set as opt-in middleware: CORS, CSRF protection, CSP nonces, rate limiting, response compression, request decompression with bomb protection, body-size limits, ETag conditional requests (via go-etag), content-language negotiation, health checks and graceful shutdown. Utility primitives such as client IP extraction, response recording and middleware chaining round it off, and three stdlib-only companions cover W3C Server-Timing, a self-describing `/endpoints` route listing and the `httpspec` test suite.
 
-Minimal footprint — four dependencies (`go-error-family` + `go-etag` same-author, `golang.org/x/time`, `justinas/nosurf`). Pure stdlib `net/http`. Go 1.27+ (the `go` directive requires 1.27.1+ since go-etag v0.5.0).
+Start with a [recipe by service shape](#recipes-by-service-shape); it is a complete, tested chain you can copy.
+
+## Contents
+
+- [Who it is for](#who-it-is-for)
+- [Modules and dependencies](#modules-and-dependencies)
+- [Install](#install)
+- [Quick Start](#quick-start)
+- [Recipes by service shape](#recipes-by-service-shape)
+- Features: [CORS Middleware](#cors-middleware), [Client IP Extraction](#client-ip-extraction), [Response Recording](#response-recording), [Middleware Chaining](#middleware-chaining), [Behavioral Spec Suite](#behavioral-spec-suite), [Security Headers](#security-headers), [CSP Nonce](#csp-nonce), [Request ID](#request-id), [Panic Recovery](#panic-recovery), [Request Timeout](#request-timeout), [Structured Logging](#structured-logging), [Response Compression](#response-compression), [Request Body Decompression](#request-body-decompression), [ETag / Conditional Requests](#etag--conditional-requests), [HTTP Server](#http-server), [Health Checks](#health-checks), [CSRF Protection](#csrf-protection), [Server-Timing](#server-timing), [Endpoints Listing](#endpoints-listing), [Rate Limiting](#rate-limiting), [Content Language Negotiation](#content-language-negotiation), [Error Classification](#error-classification)
+- [API](#api)
+- [Handling errors from httputil](#handling-errors-from-httputil)
+- [Design](#design)
+- [Quality Gates](#quality-gates)
+- [Development](#development)
+
+## Who it is for
+
+Use httputil when you run a `net/http` server and want the standard pieces without adopting a framework:
+
+- A JSON API, a server-rendered or HTMX application, or an internal service on `http.ServeMux` or any router built on `http.Handler`. Every middleware has the signature `func(http.Handler) http.Handler`.
+- A loopback tool, daemon or job with a local HTTP endpoint. The [loopback recipe](#loopback-tool-daemon-or-internal-job) is five lines of middleware.
+- A team that wants misconfiguration caught at startup: every config has `Validate()`, every error is classified, and the API is frozen by an `apidiff` gate.
+- An agent writing a service from scratch: the [recipes](#recipes-by-service-shape) are executed examples, and the [production checklist](#production-checklist) names the known traps.
+
+Do not use it when:
+
+- The project has no `net/http` server: a CLI, a library, a worker. Nothing here applies.
+- The project only makes outgoing requests. httputil is server-side; it has no `http.Client` or `RoundTripper` helpers.
+- The service already runs on [go-appkit](https://github.com/LarsArtmann/go-appkit). Its preset installs the core chain (Recovery, RequestID, Logging, Timeout, SecurityHeaders) for you; add only what is missing through `ServiceConfig.ExtraMiddlewares`, and do not add the core chain a second time.
+
+The name is unrelated to Go's standard `net/http/httputil` package; this module lives at `github.com/larsartmann/httputil`.
+
+## Modules and dependencies
+
+| Import path                                                                                     | What it gives you                                                | Third-party code it compiles                                                         | Stability                                     |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------- |
+| `github.com/larsartmann/httputil`                                                               | The middleware, server lifecycle, health and utility primitives   | `justinas/nosurf`, `go-error-family`, `go-etag`, `golang.org/x/time`                | v1, frozen by the `apidiff` gate              |
+| `github.com/larsartmann/httputil/httpspec`                                                      | The behavioral spec suite for your own tests                     | None in its own code (standard library only), but it is a package of the root module | v1, part of the root module                   |
+| `github.com/larsartmann/httputil/server_timing`                                                 | W3C `Server-Timing` header instrumentation                       | None (its own module)                                                                | v1, frozen by the `apidiff` gate              |
+| `github.com/larsartmann/httputil/endpoints`                                                     | Route registration plus a content-negotiated `GET /endpoints`     | None (its own module)                                                                | v0.x: breaking changes ship as minor bumps    |
+
+Minimal footprint: four dependencies (`go-error-family` + `go-etag` same-author, `golang.org/x/time`, `justinas/nosurf`). Everything runs on the standard library's `net/http`; no router, no framework. A fifth line in `go.mod` is this repository's own `server_timing` module, imported only by tests, examples and a doc-check script. Because `httpspec` is a package of the root module, importing it alone still puts the four root requirements into your `go.mod`; `server_timing` and `endpoints` are separate modules and add none of them.
+
+Go 1.27+ (the `go` directive requires 1.27.1+ since go-etag v0.5.0).
 
 ## Install
 
@@ -1059,7 +1103,7 @@ Conventions:
 - **Stdlib-first** — all middleware uses `func(http.Handler) http.Handler`, compatible with any Go HTTP framework
 - **Round-trip fuzz invariants** — every response-transforming middleware ships a decode-and-compare fuzz invariant (e.g. `FuzzCompression` gunzips every negotiated-gzip response and compares bytes); the invariant caught a real exact-fill duplication bug that 96.9% line coverage had missed. The nightly fuzz workflow runs all 30 of the repo's fuzz targets at 5 minutes each in CI.
 - **Classified errors** — `ResponseRecorder` errors carry behavioral families (Transient, Infrastructure) and structured context via [go-error-family](https://github.com/larsartmann/go-error-family) for observability and retry logic
-- **Minimal dependencies** — `go-error-family` (same author, zero transitive deps), `go-etag` (same author, ETag conditional requests), `golang.org/x/time` (canonical Go rate-limit extension), and `justinas/nosurf` (CSRF protection).
+- **Minimal dependencies** — `go-error-family` (same author, zero transitive deps), `go-etag` (same author, ETag conditional requests), `golang.org/x/time` (canonical Go rate-limit extension), and `justinas/nosurf` (CSRF protection). Brotli and zstd are kept out of the dependency set; plug them in through `WriterFactory` (see [Compression Extensibility](#compression-extensibility)). See [Modules and dependencies](#modules-and-dependencies) for what each import compiles.
 
 ### Middleware Ordering
 
@@ -1153,6 +1197,8 @@ handler := httputil.Chain(router, // httputil: compression, security, logging
 ```
 
 See the [full integration example](docs/integrations/huma.md) and the [detailed comparison](docs/research/2026-07-05_httputil-vs-huma.md).
+
+If your service starts on [go-appkit](https://github.com/LarsArtmann/go-appkit), its preset already applies the core chain (Recovery, RequestID, Logging, Timeout, SecurityHeaders). Add the rest through `ServiceConfig.ExtraMiddlewares`; the browser recipe above lists what a web-facing service still needs.
 
 For dependency injection and graceful lifecycle management, pair httputil with [samber/do](https://do.samber.dev/) — `httputil.Server.Shutdown(context.Context) error` satisfies `do.ShutdownerWithContextAndError` structurally, so the container discovers and shuts down the HTTP server automatically. See the [composition-root example](docs/integrations/samber-do.md).
 
