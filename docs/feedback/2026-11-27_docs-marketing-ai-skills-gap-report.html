@@ -861,222 +861,1042 @@
   <body>
     <!-- Full-bleed top bar (optional — remove for quieter reports) -->
     <div class="top-bar">
-      <span>REPORT TYPE</span>
-      <span>YYYY-MM-DD</span>
-      <span>AUTHOR / TEAM</span>
+      <span>DOCS, MARKETING &amp; AI-SKILL GAP REPORT</span>
+      <span>2026-11-27</span>
+      <span>httputil &middot; consumer-review synthesis</span>
     </div>
 
     <div class="layout">
-      <!-- Sidebar TOC (hidden below 1024px; use inline .toc if you prefer) -->
       <aside class="sidebar" data-nav>
         <nav>
           <div class="label">Contents</div>
           <a href="#summary">Summary</a>
-          <a href="#scorecard">Scorecard</a>
-          <a href="#strengths">Strengths</a>
-          <a href="#findings">Findings</a>
-          <a href="#proposal">Proposal</a>
-          <a href="#appendix">Appendix</a>
+          <a href="#method">Method &amp; corpus</a>
+          <a href="#adoption">Adoption picture</a>
+          <a href="#docs">Documentation gaps</a>
+          <a href="#marketing">Marketing gaps</a>
+          <a href="#skills">AI-skill gaps</a>
+          <a href="#asks">Feature asks surfaced through docs</a>
+          <a href="#misreads">Misreads the docs caused</a>
+          <a href="#plan">Plan</a>
+          <a href="#appendix">Appendix: review index</a>
         </nav>
       </aside>
 
-      <!-- Main content -->
       <main class="main">
-        <!-- Hero -->
         <header class="hero">
-          <!-- Optional Bauhaus signature: geometric shape cluster. Remove for quieter hero. -->
-          <div class="hero-shapes">
-            <div class="bar"></div>
-            <div class="circle"></div>
-            <div class="square"></div>
-            <div class="tri"></div>
-          </div>
-          <div class="eyebrow">REPORT TYPE &middot; YYYY-MM-DD</div>
-          <h1>Report Title</h1>
+          <div class="eyebrow">ADOPTION FEEDBACK &middot; 2026-11-27</div>
+          <h1>What httputil must fix in docs, marketing and AI skills</h1>
           <p class="subtitle">
-            One or two sentences that set the frame: who this is for, what was
-            reviewed, and what the reader will take away.
+            Every <code>docs/review/libs/httputil.md</code> in the fleet, read in full and synthesized: where the
+            library's documentation, positioning and agent guidance fail the people (and agents) who decide whether
+            to use it.
           </p>
           <div class="meta">
-            <span class="tag amber">Scope: example</span>
-            <span class="tag">Version: 1.0.0</span>
-            <span class="tag teal">Status: draft</span>
+            <span class="tag amber">Scope: 41 reviews, 40 projects</span>
+            <span class="tag">Library: v1.9.0, HEAD 34dbf05</span>
+            <span class="tag teal">Reviews dated 2026-11-03 to 2026-11-23</span>
           </div>
         </header>
 
-        <!-- Scorecard -->
-        <section id="scorecard" class="scorecard">
-          <div class="score-card score-good">
-            <div class="score">8</div>
-            <div class="label">Items passing</div>
-          </div>
-          <div class="score-card score-warn">
-            <div class="score">3</div>
-            <div class="label">Warnings</div>
-          </div>
-          <div class="score-card score-bad">
-            <div class="score">1</div>
-            <div class="label">Blockers</div>
-          </div>
-          <div class="score-card">
-            <div class="score">12</div>
-            <div class="label">Total reviewed</div>
-          </div>
-        </section>
-
-        <!-- Summary -->
         <section id="summary">
-          <h2><span class="num">00</span>Summary</h2>
+          <h2><span class="num">01</span>Summary</h2>
           <p>
-            Replace this with the bottom-line verdict. A good summary tells the
-            reader whether the subject is ready, what the biggest risk is, and
-            what one action would unlock the most value.
+            The library is liked where it is used and rebuilt where it is not. Nine reviews describe a substantial
+            direct adoption with scores between 77 and 95. Twenty reviews use nothing, and in eleven of those the
+            project has no Go HTTP server at all, so the decline is correct. The remaining nine are real HTTP
+            services that hand-roll pieces the library ships. The corpus points at three failures, none of them in
+            the code:
           </p>
+          <ul>
+            <li>
+              <strong>Documentation</strong> has no entry point for "I need three pieces". There is no module map, no
+              recipe by service shape (loopback tool, public API, SSE, behind a proxy), and no statement that the
+              library is server-only.
+            </li>
+            <li>
+              <strong>Marketing</strong> reads as a feature catalogue for multi-client browser services. The README
+              never says why to choose it, never compares it to alternatives, never mentions go-appkit, and
+              contradicts itself on dependencies.
+            </li>
+            <li>
+              <strong>AI skills</strong>: no httputil skill exists anywhere. One of 41 reviews mentions the word
+              "skill". Agents rebuild the middleware, misconfigure what they do use, and carry the gotchas as
+              per-project folklore.
+            </li>
+          </ul>
+
+          <section class="scorecard" aria-label="Corpus scorecard">
+            <div class="score-card">
+              <div class="score">41</div>
+              <div class="label">Review files (one byte-identical duplicate)</div>
+            </div>
+            <div class="score-card score-good">
+              <div class="score">9</div>
+              <div class="label">Substantial direct adoption</div>
+            </div>
+            <div class="score-card score-warn">
+              <div class="score">12</div>
+              <div class="label">Shallow or indirect only</div>
+            </div>
+            <div class="score-card score-bad">
+              <div class="score">9</div>
+              <div class="label">HTTP services that declined</div>
+            </div>
+            <div class="score-card score-bad">
+              <div class="score">1</div>
+              <div class="label">Reviews that mention a skill</div>
+            </div>
+          </section>
+
           <div class="callout callout-amber">
             <strong>The bottom line</strong>
-            State the verdict plainly. If the report is blocking, say so. If
-            it's mostly positive, lead with that.
+            The code is not the constraint. Every review that declined still called the library healthy, tested and
+            well-gated. The constraint is that nobody, human or agent, can find "the five lines I need" without
+            reading the source. Fix the entry points first: a skill, a README front door, and four recipes.
           </div>
-        </section>
 
-        <!-- Strengths -->
-        <section id="strengths">
-          <h2><span class="num">&#9670;</span>What's already excellent</h2>
-          <p>
-            Before the criticism: acknowledge what works. This builds trust and
-            keeps the report from reading like a pure complaint list.
-          </p>
-
+          <h3>What already works</h3>
           <div class="strengths">
             <div class="strength">
               <div class="check">+</div>
               <div class="text">
-                <strong>Specific strength one</strong>
-                <span>Explain why it matters and what it enables.</span>
+                <strong>Trust signals land.</strong>
+                <span
+                  >Reviewers cite the coverage badge, the fuzz and race testing, the apidiff-gated frozen v1 surface
+                  and the ~70-linter profile as reasons to adopt. The CHANGELOG is read closely on every bump.</span
+                >
               </div>
             </div>
             <div class="strength">
               <div class="check">+</div>
               <div class="text">
-                <strong>Specific strength two</strong>
+                <strong>Adopters are co-developers.</strong>
                 <span
-                  >Reference files, metrics, or patterns where possible.</span
+                  >cqrs-htmx filed issues #47 and #48; browser-history's <code>httpspec</code> run found the CORS
+                  <code>Vary: Origin</code> bug in httputil itself; quotaboard surfaced the compression Content-Type
+                  bug (#49) live.</span
+                >
+              </div>
+            </div>
+            <div class="strength">
+              <div class="check">+</div>
+              <div class="text">
+                <strong>The README middleware-ordering section is the best page in the docs.</strong>
+                <span>It is the one section reviewers rely on by name ("layered per the README's ordering guidance").</span>
+              </div>
+            </div>
+            <div class="strength">
+              <div class="check">+</div>
+              <div class="text">
+                <strong>Zero-dependency sub-modules are welcomed.</strong>
+                <span
+                  ><code>server_timing</code> is the piece non-adopters take anyway (go-taskqueue; ai-router calls it
+                  "STRONG FIT", summit-planner "the one piece with a real, cheap fit").</span
                 >
               </div>
             </div>
           </div>
         </section>
 
-        <!-- Findings -->
-        <section id="findings">
-          <h2><span class="num">01</span>Findings</h2>
-          <p>These are the issues that need attention, ordered by impact.</p>
-
-          <!-- Issue 1 -->
-          <div class="issue issue-critical" id="issue-1">
-            <span class="severity severity-critical"
-              >Blocking &middot; High impact</span
-            >
-            <h3>Critical issue title</h3>
-            <div class="where">
-              path/to/file.go:42-58 &middot; short context
-            </div>
-            <p>
-              Describe the problem, cite the code or behavior, and explain why
-              it matters to the reader's goals.
-            </p>
-            <pre><code>// Example of the problematic pattern
-func BadExample() {}</code></pre>
-            <div class="callout callout-teal">
-              <strong>Fix: recommended action</strong>
-              State the concrete fix, including file names, function names, or
-              configuration changes.
-            </div>
-          </div>
-
-          <!-- Issue 2 -->
-          <div class="issue issue-important" id="issue-2">
-            <span class="severity severity-important"
-              >Important &middot; Medium impact</span
-            >
-            <h3>Important issue title</h3>
-            <div class="where">path/to/another.go:12-19</div>
-            <p>
-              Explain the risk. Important issues are not blockers but would make
-              a careful reviewer hesitate before shipping.
-            </p>
-          </div>
-
-          <!-- Issue 3 -->
-          <div class="issue issue-nice" id="issue-3">
-            <span class="severity severity-nice"
-              >Nice to have &middot; Low impact</span
-            >
-            <h3>Nice-to-have improvement</h3>
-            <div class="where">docs/ or config</div>
-            <p>
-              Minor polish, documentation gaps, or future-proofing suggestions
-              go here.
-            </p>
+        <section id="method">
+          <h2><span class="num">02</span>Method &amp; corpus</h2>
+          <p>
+            All files matching <code>~/projects/*/docs/review/libs/httputil.md</code> were read in full (41 files,
+            4,556 lines, about 750 KB). Two of them (<code>cqrs-htmx</code>, <code>cqrs-htmx-w3</code>) are
+            byte-identical. The sibling <code>httputil-server-timing.md</code> and <code>httputil-endpoints.md</code>
+            reviews were not in scope and were not read.
+          </p>
+          <p>
+            Load-bearing claims about the library were checked against the checkout at <code>34dbf05</code>
+            (go.mod requires, <code>RecoveryConfig</code> fields, <code>DefaultServerConfig</code>, health route
+            paths, <code>CORSConfig.Validate</code>, the README, <code>FEATURES.md</code>, and the skill directories
+            under <code>~/.agents/skills</code> and <code>~/.config/crush/skills</code>). Theme counts are the number
+            of review files in which the theme was identified by the reader. Counts marked "about" are approximate to
+            plus or minus two where the wording is diffuse.
+          </p>
+          <div class="callout callout-amber">
+            <strong>Read the scores as directional</strong>
+            Review format is not uniform: one file of 41 uses a literal <code>Status:</code> line, the rest spread the
+            verdict across tables and headings. Several scores disagree with their own arithmetic inside the file.
+            The tier counts below are this report's normalization, not a fleet-published number.
           </div>
         </section>
 
-        <!-- Proposal -->
-        <section id="proposal">
-          <h2><span class="num">02</span>What the solution could look like</h2>
-          <p>
-            If the findings were fixed, what would the new state be? Show the
-            target API, structure, or workflow.
-          </p>
-          <pre><code>// Target state after the recommended changes
-type BetterAPI struct {
-    Field string
-}</code></pre>
-          <div class="callout callout-teal">
-            <strong>This is the target</strong>
-            Summarize why this state is better and what it unlocks.
-          </div>
-        </section>
-
-        <!-- Appendix -->
-        <section id="appendix">
-          <h2><span class="num">03</span>Appendix</h2>
-          <p>
-            Methodology, links to related files, or a priority matrix can live
-            here.
-          </p>
-          <table class="compare">
+        <section id="adoption">
+          <h2><span class="num">03</span>Adoption picture</h2>
+          <table>
             <thead>
               <tr>
-                <th>Issue</th>
-                <th>Severity</th>
-                <th>Effort</th>
-                <th>Status</th>
+                <th>Tier</th>
+                <th>Files</th>
+                <th>Projects</th>
+                <th>What it means for the docs</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Issue one</td>
-                <td class="no">Critical</td>
-                <td>Low</td>
-                <td class="no">Open</td>
+                <td><strong>Substantial direct</strong></td>
+                <td>9</td>
+                <td>
+                  webphone (95), CV (91), cqrs-htmx (+w3 copy, 83), quotaboard (81), pbx-lens (80), nsfw-classifier
+                  (78), ChastityAPI (77), browser-history (77)
+                </td>
+                <td>Misses are features that landed after their pin, found only on re-audit.</td>
               </tr>
               <tr>
-                <td>Issue two</td>
-                <td class="no">Important</td>
-                <td>Medium</td>
-                <td class="yes">In progress</td>
+                <td><strong>Direct, shallow or underused</strong></td>
+                <td>6</td>
+                <td>
+                  GmbH (16%), go-cqrs-lite (8%), testing (7/100), PapDashboard (18), journal (58), media-atlas (50)
+                </td>
+                <td>Pinned but bypassed. The largest lost value in the corpus.</td>
+              </tr>
+              <tr>
+                <td><strong>Indirect only</strong></td>
+                <td>6</td>
+                <td>go-appkit, audiblesync, Code-To-CV-Agent, index, dnsblockd, go-service-template</td>
+                <td>go-appkit is the front door; these reviewers never counted themselves as users.</td>
+              </tr>
+              <tr>
+                <td><strong>Declined, structural</strong></td>
+                <td>11</td>
+                <td>
+                  business-networking, docs-gates, go-aichat, google-domain-detector, GoReleaser-Wizard, io-surface,
+                  knowledge-graph, offline-banner, printer-monitor, profileagent, wise-transaction-visualization
+                </td>
+                <td>Correct no. Each still spent a report deriving "server-only" from the source.</td>
+              </tr>
+              <tr>
+                <td><strong>Declined, real HTTP service</strong></td>
+                <td>9</td>
+                <td>
+                  summit-planner, ai-router-implementation, Cyberdom, go-compliance, go-taskqueue, invoices, nextd,
+                  project-discovery-daemon, standard-bug-tracking-schema
+                </td>
+                <td>Hand-rolled twins, unpinned security gaps, "too heavy for a loopback tool".</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h3>Three failure shapes behind the numbers</h3>
+          <div class="issue issue-critical">
+            <span class="severity severity-critical">Shape 1</span>
+            <h3>Pinned, then bypassed</h3>
+            <div class="where">GmbH, go-cqrs-lite, testing, PapDashboard, journal</div>
+            <p>
+              The dependency is already in <code>go.mod</code>, so every additional middleware costs nothing, and it
+              is still rebuilt by hand. testing: "Pinned for exactly one component (the server wrapper) while the
+              project hand-rolls ~700 lines of middleware the library already ships". go-cqrs-lite uses "one function
+              out of ~60 exported symbols" in the example app every fleet service copies.
+            </p>
+          </div>
+          <div class="issue issue-critical">
+            <span class="severity severity-critical">Shape 2</span>
+            <h3>Never adopted, with real gaps left open</h3>
+            <div class="where">Cyberdom, project-discovery-daemon, go-compliance, ai-router, standard-bug-tracking-schema</div>
+            <p>
+              The decline is reasoned, and the same review records unguarded panics, no <code>nosniff</code>, no body
+              limit, no recovery in the live chain. project-discovery-daemon: "No <code>recover()</code> in any
+              non-test consumer file". Each gap was then closed with "10 to 30 lines of stdlib" or left as a pending
+              TODO, because the library offered no visible small slice.
+            </p>
+          </div>
+          <div class="issue issue-important">
+            <span class="severity severity-important">Shape 3</span>
+            <h3>Arrived through a framework, never counted</h3>
+            <div class="where">go-appkit, go-service-template, index, Code-To-CV-Agent, audiblesync</div>
+            <p>
+              go-appkit's default stack is httputil (Server-Timing, Recovery, RequestID, Logging, Timeout,
+              SecurityHeaders). Its own review scores httputil 69/100 and lists CORS, ClientIP/trusted proxy and
+              compression as "no adoption story yet". Compression, CSRF, rate limiting, body limits and
+              <code>/endpoints</code> are wrapped in appkit modules but wired into no preset.
+            </p>
+          </div>
+        </section>
+
+        <section id="docs">
+          <h2><span class="num">04</span>Documentation gaps</h2>
+          <p>Ranked by how many reviews hit the gap and how much adoption it cost.</p>
+
+          <div class="issue issue-critical">
+            <span class="severity severity-critical">D1</span>
+            <h3>No recipes by service shape; no "minimum chain" to copy</h3>
+            <div class="where">About 20 reviews; invoices, Cyberdom, summit-planner, nextd, project-discovery-daemon, go-aichat, testing, standard-bug-tracking-schema</div>
+            <p>
+              The README is a 922-line feature catalogue (24 feature headings in 500 lines) plus a 190-line API
+              table. Nothing answers "I have a loopback tool and want the safe five". Reviewers invented their own:
+              invoices "The genuinely useful part for this repo is three middleware (<code>Recovery</code>,
+              <code>Logging</code>, <code>RequestID</code>)"; offline-banner wrote the stack from memory as
+              <code>Chain(Recovery, Logging, RequestID, SecurityHeaders)</code>, which is not the library's
+              <code>Chain(handler, mw...)</code> signature; knowledge-graph listed "first reach for
+              <code>Chain</code> + <code>Recovery</code> + <code>Logging</code> + <code>Compression</code> +
+              <code>SecurityHeaders</code>".
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix</strong>
+              Four copy-paste recipes above the feature list: loopback or single-user tool, public browser app, public
+              JSON API, SSE or streaming service. Each a complete <code>main()</code> with
+              <code>NewServer</code>, signal shutdown, <code>RegisterHealth</code> and explicit
+              <code>Validate()</code> calls. The current Quick Start is development-grade: permissive CORS,
+              <code>http.ListenAndServe</code>, no validation, no health route.
+            </div>
+          </div>
+
+          <div class="issue issue-critical">
+            <span class="severity severity-critical">D2</span>
+            <h3>SSE and streaming interaction is undocumented</h3>
+            <div class="where">About 18 reviews; go-compliance, invoices, webphone, journal, media-atlas, cqrs-htmx, CV, dnsblockd, audiblesync</div>
+            <p>
+              There is no SSE section in the README. Reviewers concluded on their own that <code>Timeout</code> "kills
+              the deliberately long-lived SSE stream", that "compressing SSE breaks flush semantics", and that the
+              recorder's Flush forwarding must be "verified against the known huma lesson". Several of those beliefs
+              are wrong (ChastityAPI and nsfw-classifier both run SSE through <code>Compression</code> using the
+              default incompressible list), and the wrong belief cost adoptions.
+            </p>
+            <p>
+              go-compliance names a real trap, verified here: <code>DefaultServerConfig()</code> sets
+              <code>WriteTimeout</code> to 30 seconds, and nothing next to that default warns that it ends a
+              long-lived stream.
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix</strong>
+              A "Streaming (SSE, WebSockets, long polling)" page: which middleware are stream-safe and why, the
+              <code>WriteTimeout</code> trap with the zero-value fix, the record-before-first-write rule for
+              Server-Timing, and how to scope <code>Timeout</code> to a subtree. Put a one-line warning on
+              <code>WriteTimeout</code> in <code>ServerConfig</code> and in the README server table.
+            </div>
+          </div>
+
+          <div class="issue issue-critical">
+            <span class="severity severity-critical">D3</span>
+            <h3>No module map; dependency cost is contradictory</h3>
+            <div class="where">18 named reviews; docs-gates, nextd, invoices, go-taskqueue, summit-planner, Cyberdom, google-domain-detector, business-networking</div>
+            <p>
+              Dependency weight is the most cited reason to decline: "a 3-line <code>strconv.ParseUint</code> beats a
+              4-dependency import" (go-cqrs-lite), "not worth four transitive deps" (nextd). The docs disagree with
+              themselves about what the cost is (verified in the checkout):
+            </p>
+            <ul>
+              <li>README line 11: "Minimal footprint &mdash; four dependencies".</li>
+              <li>README line 863: "keeps the core package dependency-free".</li>
+              <li>
+                FEATURES.md line 218: "Pure stdlib, no third-party dependencies." Against a go.mod that requires
+                nosurf, go-error-family, go-etag/server, server_timing and x/time.
+              </li>
+            </ul>
+            <p>
+              Reviewers counted four, five, and "four (five listed)" in the same sentence. Nobody could tell that
+              <code>server_timing</code> and <code>endpoints</code> are zero-dependency modules while
+              <code>httpspec</code> is a package inside the root module, so importing it for a test pulls the whole
+              dependency set (summit-planner: "cost is adding the whole root module to <code>go.mod</code> for a
+              test-only import").
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix</strong>
+              A module map at the top of the README (root, <code>server_timing</code>, <code>endpoints</code>,
+              <code>httpspec</code>: deps, import path, Go floor, stability tier), a feature-to-dependency table, and
+              one corrected dependency sentence everywhere. State plainly that two of the four are same-author and
+              already present in most fleet graphs.
+            </div>
+          </div>
+
+          <div class="issue issue-critical">
+            <span class="severity severity-critical">D4</span>
+            <h3>No "is this for me" guidance: server-only, no client helpers, not stdlib httputil</h3>
+            <div class="where">About 12 reviews; google-domain-detector, business-networking, go-compliance, profileagent, offline-banner, docs-gates</div>
+            <p>
+              google-domain-detector: "Despite the generic name, the module contains <strong>no client-side code at
+              all</strong> (verified by grep)". business-networking looked for a <code>RoundTripper</code> or
+              request-builder helper and found none. Two projects ship their own <code>internal/httputil</code>
+              package that shadows the library's name (testing, standard-bug-tracking-schema: "a permanent
+              naming-confusion tax"). The README has no audience statement and no "when not to use" section.
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix</strong>
+              One paragraph under the title: "Server-side middleware only. Not Go's <code>net/http/httputil</code>.
+              Nothing here helps an <code>http.Client</code> caller. If your project serves no HTTP, stop." Plus a
+              short "what this library does not include" list (section 07).
+            </div>
+          </div>
+
+          <div class="issue issue-important">
+            <span class="severity severity-important">D5</span>
+            <h3>Behind a reverse proxy is scattered across four places</h3>
+            <div class="where">go-service-template, browser-history, testing, standard-bug-tracking-schema, GmbH; plus misuse filings 004, 006, 007</div>
+            <p>
+              The trust model is the library's most dangerous surface and lives in fragments: a <code>ClientIP</code>
+              warning at README line 92, a key-forging warning at 504, CSRF <code>TrustedProxies</code> at 430,
+              <code>BootLogUntrustedForwardedProto</code> at 722. testing feeds raw <code>X-Forwarded-For</code> into
+              a rate-limit key ("rate limiting that a hostile client can sidestep today"). browser-history noted
+              "library does NOT auto-fill defaults" for <code>SecurityHeaders</code>.
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix</strong>
+              One "Behind a reverse proxy (nginx, Caddy, TLS termination)" page that walks the trust chain end to end:
+              proxy must overwrite headers, <code>ClientIP</code>, <code>TrustedProxySet</code>,
+              <code>KeyExtractorFromTrustedClientIP</code>, CSRF <code>TrustedProxies</code>, forwarded scheme.
+            </div>
+          </div>
+
+          <div class="issue issue-important">
+            <span class="severity severity-important">D6</span>
+            <h3>Chain, Compose and MiddlewareStack have no selection rule</h3>
+            <div class="where">About 9 reviews; invoices, webphone, quotaboard, CV, standard-bug-tracking-schema, cqrs-htmx (adopted MiddlewareStack only on its second audit)</div>
+            <p>
+              standard-bug-tracking-schema dismisses <code>MiddlewareStack</code> as an "alternative to
+              <code>Chain</code>/<code>Compose</code>". invoices: "with &le;3 middleware a plain <code>Chain</code>
+              or inline closure is enough". The README documents each one separately and never says when to move from
+              one to the next.
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix</strong>
+              Three-line rule in the chaining section: inline closure for one wrapper, <code>Chain</code> for a fixed
+              list, <code>Compose</code> to name and reuse a group, <code>MiddlewareStack</code> when you want
+              duplicate detection and <code>Validate()</code> ordering checks.
+            </div>
+          </div>
+
+          <div class="issue issue-important">
+            <span class="severity severity-important">D7</span>
+            <h3>Security guidance arrives too late and in the wrong place</h3>
+            <div class="where">About 12 reviews; webphone, cqrs-htmx, testing, go-taskqueue, Cyberdom, media-atlas, summit-planner, GmbH, dnsblockd, go-service-template</div>
+            <p>
+              The go1.27.4 advisory for <code>MaxBodySize</code> is known only to reviewers who read the CHANGELOG
+              <code>[Unreleased]</code> section or README line 840. Three reviews adjudicated it themselves and
+              reached different conclusions about whether it applies to them.
+            </p>
+            <p>
+              The CSRF section leads with the attestation trust model (README line 428), which produced a material
+              misread (section 08). The templ story is missing: <code>NonceAttr</code> returns an
+              <code>html/template</code>-style attribute string and three templ or templ-components consumers
+              concluded it does not apply to them.
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix</strong>
+              Put the advisory in the <code>MaxBodySize</code> doc comment and the install section. Open the CSRF
+              section with "double-submit token via nosurf; attestation is an additional check", and list
+              <code>ExemptFunc</code>, <code>ErrorHandler</code> and <code>CSRFTestToken</code> in the CSRF table. Add
+              a templ snippet (nonce as a raw prop).
+            </div>
+          </div>
+
+          <div class="issue issue-nice">
+            <span class="severity severity-nice">D8</span>
+            <h3>Most integration guides are unreachable from the README</h3>
+            <div class="where">go-service-template, CV (found go-health by searching), standard-bug-tracking-schema (otel ordering)</div>
+            <p>
+              Seven of ten <code>docs/integrations/*</code> pages have no link from the README, including the
+              214-line otel guide that CI compiles. Also unlinked: <code>docs/benchmarks.md</code>,
+              <code>docs/v1-stability.md</code>, both migration guides. The README API table omits about 15 root
+              exports (<code>ForbiddenHandler</code>, <code>TranslateCSRFHeaders</code>,
+              <code>MaxBodySizeMiddleware</code>, the Language extractors) and most of the roughly 25 exported
+              <code>httpspec</code> symbols.
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix</strong>
+              A feature-to-doc map table: one row per middleware, linking its guide, its example on pkg.go.dev and its
+              benchmark. Link every guide.
+            </div>
+          </div>
+
+          <div class="issue issue-nice">
+            <span class="severity severity-nice">D9</span>
+            <h3>Stale or contradictory living docs</h3>
+            <div class="where">Verified in the checkout</div>
+            <p>Small, cheap, and they erode the "well-gated" impression that reviewers otherwise praise:</p>
+            <ul>
+              <li>
+                <code>doc.go</code> lines 10 to 12 cite health paths <code>/health/live</code> and
+                <code>/health/ready</code>, which is what <code>health.go</code> registers; the README's
+                <code>/live</code> and <code>/ready</code> wording needs a check against the code.
+              </li>
+              <li>
+                <code>DOMAIN_LANGUAGE.md</code> still lists a Conditional Requests context with an
+                <code>ETag</code> command, and events for the <code>RateLimit()</code> middleware removed in v1.1.0.
+              </li>
+              <li>
+                <code>ROADMAP.md</code> line 13 describes an <code>[Unreleased]</code> section whose contents shipped
+                in 1.6.0.
+              </li>
+              <li><code>FEATURES.md</code> line 187 cites a redis integration example that does not exist.</li>
+              <li>
+                <code>doc.go</code> omits Language negotiation, <code>MaxBodySize</code>, <code>httpspec</code>,
+                <code>endpoints</code>, <code>Compose</code> and <code>MiddlewareStack</code>.
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <section id="marketing">
+          <h2><span class="num">05</span>Marketing and positioning gaps</h2>
+
+          <div class="issue issue-critical">
+            <span class="severity severity-critical">M1</span>
+            <h3>No reason to choose it</h3>
+            <div class="where">README lines 1 to 11</div>
+            <p>
+              The headline is a 60-word comma list of features. There is no "why", no statement of who it is for, and
+              no comparison section against chi, gorilla, alice, unwrapped, ozzo or the stdlib. The comparison work
+              is done by go-appkit's README instead ("You want a specific router (chi, gin, echo): use httputil
+              directly"). business-networking recorded "Fleet adoption: 88 projects import it &middot; meta
+              importance: 55/100": a high install count, a low perceived importance, and no public social proof
+              (1 star, 0 forks, no consumer count in the README).
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix</strong>
+              Benefit-led headline ("The secure-by-default <code>net/http</code> middleware chain: validated
+              configs, classified errors, a behavior spec suite for your handler"), a short "Why httputil" block with
+              four honest differentiators (validated-at-construction configs, <code>httpspec</code>, fuzz invariants
+              on every byte-transforming middleware, frozen v1 with apidiff), a same-stack comparison table, and a
+              consumer count labelled as same-author fleet.
+            </div>
+          </div>
+
+          <div class="issue issue-critical">
+            <span class="severity severity-critical">M2</span>
+            <h3>Positioning reads as "for multi-client browser services only"</h3>
+            <div class="where">About 10 reviews; summit-planner, Cyberdom, nextd, project-discovery-daemon, invoices, go-taskqueue</div>
+            <p>
+              summit-planner: "Multi-client HTTP middleware ... has no audience on a 127.0.0.1 single-user bind".
+              Cyberdom: the "headline features ... solve problems Cyberdom does not have". The headline order (CORS,
+              CSRF, compression, rate limiting, language) hides the pieces every service needs (Recovery,
+              RequestID, <code>MaxBodySize</code>, health). The reviews that declined are also the ones with open
+              TODOs for exactly those pieces.
+            </p>
+          </div>
+
+          <div class="issue issue-critical">
+            <span class="severity severity-critical">M3</span>
+            <h3>Nothing advertises the complete chain</h3>
+            <div class="where">GmbH, go-cqrs-lite, testing, PapDashboard, go-service-template</div>
+            <p>
+              Shallow adoption is the largest lost value: five projects hold the dependency and use 3 to 18 percent of
+              it. "The roadmap asks for rate limiting and request-ID logging by name, and both are one
+              <code>httputil.KeyedRateLimiterMiddleware</code> / <code>httputil.RequestID</code> call away" (GmbH).
+              The template projects that fleet apps copy (go-cqrs-lite taskmanager, go-service-template via appkit)
+              show a partial stack, so "every fleet app that copies the recipe inherits the gaps".
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix</strong>
+              Make the production baseline chain the first code block after the title. Fix the teaching surfaces
+              outside this repo that agents copy (cqrs-htmx skill, go-cqrs-lite recipe &sect;2.47, appkit preset).
+            </div>
+          </div>
+
+          <div class="issue issue-important">
+            <span class="severity severity-important">M4</span>
+            <h3><code>httpspec</code> is the best-kept secret</h3>
+            <div class="where">33 files mention it; about 11 call it missed; offline-banner thinks it is internal test source</div>
+            <p>
+              It is the only capability with no equivalent in chi, gorilla, echo or gin, adopters call it "the
+              highest-leverage adoption in this audit", and it has zero public importers. It is never sold: quotaboard
+              "re-implements exactly what v1.9.0's <code>ExpectNotModifiedDynamic</code> encodes"; ChastityAPI
+              "hand-roll[s] CORS/security-header assertions"; Cyberdom calls it "the single cheapest piece of the
+              library" and still does not import it.
+            </p>
+          </div>
+
+          <div class="issue issue-important">
+            <span class="severity severity-important">M5</span>
+            <h3>go-appkit is a one-way funnel</h3>
+            <div class="where">go-appkit, go-service-template, PapDashboard, quotaboard, index</div>
+            <p>
+              go-appkit calls itself "the fleet default" and composes httputil; httputil's README never mentions
+              go-appkit (verified: zero hits). <code>stack-selection</code> SKILL.md has zero mentions of httputil.
+              New projects are routed to the template, which reaches the library only through the preset, and the
+              preset exposes no middleware passthrough (go-service-template: "a preset consumer cannot add rate
+              limiting, CSRF, or compression ... without abandoning the preset").
+            </p>
+          </div>
+
+          <div class="issue issue-important">
+            <span class="severity severity-important">M6</span>
+            <h3>Features ship quietly and fixes sit unreleased</h3>
+            <div class="where">pbx-lens, nsfw-classifier, media-atlas, browser-history, go-service-template</div>
+            <p>
+              pbx-lens: "the pin moved four minor versions and quietly delivered two things pbx-lens now depends on".
+              The CORS <code>Vary: Origin</code> fix sat on master long enough that browser-history shipped
+              nix-built binaries with the bug its own dev suite tested against. The <code>endpoints</code> Accept-line
+              fix is unreleased past <code>v0.1.0</code>. Twelve reviews still name v1.8.0 as latest.
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix</strong>
+              Tag security fixes within days. Add a "what's new since your pin" table per minor to the CHANGELOG head
+              or a <code>docs/upgrading.md</code>, and a per-feature "since" column in the README table so a reviewer
+              can see in one line what a bump buys.
+            </div>
+          </div>
+
+          <div class="issue issue-nice">
+            <span class="severity severity-nice">M7</span>
+            <h3>No website, no docs index, no templ or HTMX cookbook</h3>
+            <div class="where">TODO_LIST.md:34 (httpspec docs-site page, blocked on website-launch)</div>
+            <p>
+              There is no docs site and no <code>docs/README.md</code> index; about 5,600 lines of markdown sit
+              outside the README with one entry point each. HTMX guidance is three README lines. Existing architecture
+              SVGs are referenced nowhere (TODO_LIST.md:39). The coverage badge is static and ignores
+              <code>endpoints</code> (TODO_LIST.md:28).
+            </p>
+          </div>
+        </section>
+
+        <section id="skills">
+          <h2><span class="num">06</span>AI-skill gaps</h2>
+
+          <div class="callout callout-amber">
+            <strong>State today</strong>
+            No httputil skill exists: not in the repo (no <code>.agents/</code>, <code>skills/</code> or
+            <code>.claude/</code> directory), not under <code>~/.agents/skills</code> (62 skills), not under
+            <code>~/.config/crush/skills</code>, not under <code>~/.claude/skills</code>. One of 41 reviews contains
+            the word "skill", and it refers to go-cqrs-lite's own recipe file.
+          </div>
+
+          <div class="issue issue-critical">
+            <span class="severity severity-critical">S1</span>
+            <h3>Agents rebuild what the library ships</h3>
+            <div class="where">26 files contain "hand-rolled", 22 "duplicate", 10 "re-implement" (grep over all 41)</div>
+            <p>Evidence from the corpus, in the reviewers' words:</p>
+            <ul>
+              <li>
+                standard-bug-tracking-schema: "a 362-line re-implementation of five httputil middlewares glued into
+                one <code>SecuritySuite</code>", including "one genuine defect the library fixed years ago
+                (unsynchronized keyed rate-limiter map)".
+              </li>
+              <li>
+                ai-router "hand-rolls a miniature httputil in <code>internal/api/middleware.go</code> ... which is
+                byte-for-byte the feature slice the root module ships tested".
+              </li>
+              <li>
+                go-cqrs-lite's agent recipe "&sect;2.47" "sells the helper as done-right-once. Yet the twin example
+                lacks recovery, body limits, request IDs, and timeouts ... Fleet apps copy the example, so the misses
+                propagate".
+              </li>
+              <li>
+                Smaller twins: <code>csrfHXHeadersValue</code> vs <code>CSRFTokenHXHeaders</code> (browser-history),
+                <code>commitRecorder</code> vs <code>NewResponseRecorder</code> (quotaboard), <code>k</code>-limit
+                parse twice vs <code>ParseUintQuery</code> (media-atlas), <code>fmt.Sscanf("%d")</code> vs
+                <code>ParseUintQuery</code> (nextd), 128-bit nonce mint vs <code>Nonce</code> (go-cqrs-lite
+                docserver, Cyberdom, CV, GmbH).
+              </li>
+              <li>
+                In-family: go-appkit ships its own <code>BodyLimit</code> and <code>GenerateNonce</code> beside the
+                httputil ones.
+              </li>
+            </ul>
+          </div>
+
+          <div class="issue issue-critical">
+            <span class="severity severity-critical">S2</span>
+            <h3>Agents misconfigure rather than skip</h3>
+            <div class="where">GmbH, testing, standard-bug-tracking-schema, go-compliance, nsfw-classifier</div>
+            <p>
+              GmbH configured the library's own CORS as <code>AllowedOrigins: []string{"*"}</code> with
+              <code>AllowCredentials: true</code> and never called <code>Validate()</code>. Verified in the checkout:
+              <code>CORSConfig.Validate</code> rejects credentials only with the <code>AllowAllOrigins</code> field,
+              and <code>resolveOrigin</code> treats a <code>"*"</code> list entry as reflect-everything, so this
+              configuration validates clean and yields the maximally permissive credentialed posture. testing left
+              <code>ReadHeaderTimeout</code> at zero on the one component it uses and has recovery written but
+              unwired. go-compliance identified <code>WriteTimeout: 30s</code> as "a trap for this service".
+            </p>
+            <div class="callout callout-teal">
+              <strong>Fix</strong>
+              Code: make <code>Validate()</code> reject a <code>"*"</code> entry in <code>AllowedOrigins</code>
+              combined with <code>AllowCredentials</code>. Guidance: the skill's first page is a config checklist,
+              distilled from the fourteen misuse filings in <code>docs/review/lint/</code> (wildcard plus
+              credentials, zero-value <code>CSRFConfig</code>, missing <code>TrustedProxies</code>, spoofable
+              client-IP keys, nonce outside SecurityHeaders, self-cancelling shutdown).
+            </div>
+          </div>
+
+          <div class="issue issue-critical">
+            <span class="severity severity-critical">S3</span>
+            <h3>The guidance that does exist is wrong or buried</h3>
+            <div class="where">cqrs-htmx SKILL.md, stack-selection SKILL.md, httputil AGENTS.md</div>
+            <p>Verified in the installed skills:</p>
+            <ul>
+              <li>
+                <code>~/.config/crush/skills/cqrs-htmx/SKILL.md</code> line 167 still shows
+                <code>httputil.RateLimiterMiddleware(httputil.DefaultRateLimiterConfig())</code>, a constructor
+                removed in v1.1.0.
+              </li>
+              <li>
+                The same file (lines 37, 504, 584) recommends <code>CSRFMiddleware(CSRFConfig{})</code>, the zero-value
+                form that misuse filing 003 rates High severity (non-Secure cookies).
+              </li>
+              <li>
+                <code>stack-selection/SKILL.md</code> has zero mentions of httputil: the skill that chooses the
+                foundation for every new service does not know the library exists.
+              </li>
+              <li>
+                The repo's <code>AGENTS.md</code> is 73.5 KB and contributor-oriented (lint rules, erraudit ledgers,
+                daemon history). Its "Non-Obvious Behaviors" block is the only consumer-relevant part, and it is
+                buried.
+              </li>
+            </ul>
+          </div>
+
+          <div class="issue issue-important">
+            <span class="severity severity-important">S4</span>
+            <h3>Agents re-derive the capability inventory from source</h3>
+            <div class="where">About 15 reviews; go-aichat, invoices, business-networking, project-discovery-daemon, testing, google-domain-detector</div>
+            <p>
+              Reviewers built their capability tables "from <code>doc.go</code> + file inventory" or by
+              <code>rg '^func [A-Z]'</code>. Exported-symbol counts in the corpus range from "~60" to "~120" to "~130".
+              Feature names drift in the reviews themselves (<code>KeyedRateLimit</code>, <code>TrustedClientIP</code>,
+              "x/time fixed-window limiter"). A canonical, machine-readable capability table would remove that work
+              and the drift.
+            </p>
+          </div>
+
+          <div class="issue issue-important">
+            <span class="severity severity-important">S5</span>
+            <h3>Gotchas live in consumer AGENTS.md files as folklore</h3>
+            <div class="where">cqrs-htmx ("gotcha 46"), quotaboard, webphone, ChastityAPI ("gotcha-pinned"), audiblesync, go-taskqueue</div>
+            <p>
+              The SSE WriteTimeout rule, the <code>LoggingFromContext</code> nil fallback, the nonce context-key
+              boundary with other frameworks, the trusted-proxy key-extractor rule: each is re-derived and written
+              down per project. The decisions (adopt, skip, keep hand-rolled) are made project by project with no
+              shared criteria, so eleven structural no-adoptions each paid for a full report.
+            </p>
+          </div>
+
+          <div class="issue issue-nice">
+            <span class="severity severity-nice">S6</span>
+            <h3>What a skill must contain</h3>
+            <p>A concrete spec, in priority order, sourced from what reviewers actually got wrong:</p>
+            <ol>
+              <li><strong>Stop rule.</strong> No Go <code>net/http</code> server: do not adopt, do not write a report.</li>
+              <li><strong>Module map</strong> and which module to pin for which need (zero-dep <code>server_timing</code> first when that is all you need).</li>
+              <li>
+                <strong>Copy-paste chains</strong> by service shape: loopback minimum, browser app, JSON API, SSE.
+                With the canonical order and the one-line reason for each position.
+              </li>
+              <li>
+                <strong>Config checklist</strong> with the unsafe patterns and their safe form; the
+                validate-and-log rule (<code>Validate()</code> logs at construction, it does not abort: call it
+                yourself at startup).
+              </li>
+              <li>
+                <strong>"Before you write a middleware, check this table"</strong>: a hand-rolled symptom to library
+                symbol map (status recorder, nonce, body cap, request ID, health, graceful shutdown, gzip, query
+                parse, CSRF HX header).
+              </li>
+              <li><strong>SSE rules</strong>, <strong>behind-a-proxy trust chain</strong>, <strong>templ and HTMX snippets</strong>.</li>
+              <li><strong>When to use go-appkit instead</strong>, and the deprecated cqrs-htmx re-exports.</li>
+              <li><strong>What the library does not have</strong> (section 07), so an agent stops searching.</li>
+            </ol>
+          </div>
+        </section>
+
+        <section id="asks">
+          <h2><span class="num">07</span>Feature asks surfaced through the docs</h2>
+          <p>
+            These are real code gaps, named by consumers, that the docs currently hide by silence. Listing them in a
+            "not included" section converts confusion into a decision, and each is a candidate for the roadmap.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Ask</th>
+                <th>Who asked</th>
+                <th>Consequence today</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Recovery response-body hook (<code>ErrorHandler</code> on <code>RecoveryConfig</code>)</td>
+                <td>journal</td>
+                <td>Hand-rolled <code>recoverPanics</code> kept; code comment awaits the option. Verified: <code>RecoveryConfig</code> has only <code>Logger</code> and <code>OnPanic</code>.</td>
+              </tr>
+              <tr>
+                <td>Configurable health and readiness body</td>
+                <td>journal, invoices, audiblesync, nextd, testing</td>
+                <td>"16-byte stub"; version-stamped or per-check health handlers are rebuilt.</td>
+              </tr>
+              <tr>
+                <td><code>NonceConfig</code> Report-Only mode</td>
+                <td>pbx-lens, ChastityAPI</td>
+                <td>Verified: no Report-Only symbol in the package. CSP Report-Only is hand-rolled.</td>
+              </tr>
+              <tr>
+                <td>Per-route or scoped <code>Timeout</code></td>
+                <td>invoices, webphone, CV, nsfw-classifier</td>
+                <td>Blanket wrapper judged an "anti-feature" for SSE apps.</td>
+              </tr>
+              <tr>
+                <td>JSON write and <code>Accept</code> negotiation helper</td>
+                <td>testing, nextd, go-compliance</td>
+                <td>Three hand-rolled <code>writeJSON</code> implementations.</td>
+              </tr>
+              <tr>
+                <td>BasicAuth or bearer-token gate; lockout semantics on the limiter</td>
+                <td>Cyberdom, go-taskqueue</td>
+                <td>Reason to keep a whole owned middleware layer.</td>
+              </tr>
+              <tr>
+                <td>Zero-dependency <code>httpspec</code> module (or an appkit testkit re-export)</td>
+                <td>summit-planner, Cyberdom, go-service-template</td>
+                <td>Test-only import blocked by the root dependency set.</td>
+              </tr>
+              <tr>
+                <td>TLS-gated HSTS; sensitive-page <code>Cache-Control</code> helper</td>
+                <td>testing</td>
+                <td>Kept in the hand-rolled twin (not verified against <code>SecurityHeadersConfig</code>).</td>
+              </tr>
+              <tr>
+                <td><code>endpoints</code>: per-route hiding; tag the Accept multi-line fix</td>
+                <td>go-service-template, webphone, quotaboard</td>
+                <td>"WEAK FIT" across the corpus; a default-on mount would publish machine surfaces.</td>
+              </tr>
+              <tr>
+                <td>Logger seam for non-slog backends</td>
+                <td>GmbH, testing, ai-router</td>
+                <td>Adapters written per project; one review calls it "new surface".</td>
               </tr>
             </tbody>
           </table>
         </section>
 
-        <!-- Footer -->
-        <footer class="footer">
+        <section id="misreads">
+          <h2><span class="num">08</span>Misreads the docs caused</h2>
           <p>
-            Generated YYYY-MM-DD &middot; Reviewed against version X.Y.Z
-            &middot; All claims verified against source code where noted
+            A documentation bug is cheapest to prove when a careful reader gets the library wrong. These are
+            review claims that are false against the checkout, with the doc gap that let them through.
           </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Review claim</th>
+                <th>Reality (verified)</th>
+                <th>Doc gap</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>ChastityAPI: <code>CSRFMiddleware</code> is "fetch-metadata attestation"; "No exemption hook on the visible surface". Decision: keep own nosurf middleware.</td>
+                <td><code>csrf.go</code> is a nosurf double-submit token middleware; <code>ExemptFunc</code> and <code>ErrorHandler</code> are wired. The attestation check is an addition.</td>
+                <td>README CSRF section leads with the attestation trust model; config hooks are not in the CSRF table.</td>
+              </tr>
+              <tr>
+                <td>go-aichat, dnsblockd, journal: compression is unsafe or N/A for SSE.</td>
+                <td><code>text/event-stream</code> is in the default incompressible list, per the DOMAIN_LANGUAGE and ChastityAPI's verified usage.</td>
+                <td>No streaming section.</td>
+              </tr>
+              <tr>
+                <td>PapDashboard: recorder Flush safety for SSE must be verified.</td>
+                <td>Recorder forwards Flusher, Hijacker and Pusher (issue #47, per AGENTS.md).</td>
+                <td>Recorder guarantees are not stated as a stream-safety promise.</td>
+              </tr>
+              <tr>
+                <td>go-taskqueue: "x/time fixed-window limiter".</td>
+                <td>Token bucket per key on <code>x/time/rate</code>.</td>
+                <td>Algorithm is not named in the README rate-limit pitch.</td>
+              </tr>
+              <tr>
+                <td>GmbH and testing disagree on whether wildcard plus credentials is rejected.</td>
+                <td>Both right for different fields: the <code>AllowAllOrigins</code> form is rejected; a <code>"*"</code> entry inside <code>AllowedOrigins</code> is not.</td>
+                <td>Field docs do not describe the in-list wildcard; <code>Validate()</code> has a real hole.</td>
+              </tr>
+              <tr>
+                <td>offline-banner: <code>httpspec</code> is "spec suite sources used by the library's own tests".</td>
+                <td>It is a public package with about 25 exported symbols.</td>
+                <td>Never sold; README shows four of its symbols.</td>
+              </tr>
+              <tr>
+                <td>testing: the library has no equivalents for its <code>internal/httputil</code> package.</td>
+                <td>True for JSON writing and Accept negotiation; the claim was reached only by enumerating exports.</td>
+                <td>No "not included" list.</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="plan">
+          <h2><span class="num">09</span>Plan</h2>
+          <p>Ordered by adoption value per hour, with the evidence that motivates each step.</p>
+
+          <div class="migration-step">
+            <div class="migration-num">1</div>
+            <div class="migration-content">
+              <h4>Ship the httputil skill</h4>
+              <p>
+                Author it in this repo, symlink into the fan-out, per the fleet's skill-authoring norm. Contents:
+                section 06, S6. Also add an httputil row with "use when / do not use when" to
+                <code>stack-selection</code>, and fix cqrs-htmx SKILL.md lines 37, 167, 504 and 584 (the removed
+                constructor and the zero-value CSRF form).
+              </p>
+            </div>
+          </div>
+          <div class="migration-step">
+            <div class="migration-num">2</div>
+            <div class="migration-content">
+              <h4>Restructure the README front door</h4>
+              <p>
+                New order: positioning and audience (server-only, not stdlib httputil) &rarr; module map and
+                dependency truth &rarr; the four copy-paste recipes &rarr; "why httputil" with a comparison table
+                &rarr; feature catalogue &rarr; feature-to-doc map. Replace the 190-line API tables with pkg.go.dev
+                links and a "which middleware do I need?" decision table.
+              </p>
+            </div>
+          </div>
+          <div class="migration-step">
+            <div class="migration-num">3</div>
+            <div class="migration-content">
+              <h4>Write three guide pages</h4>
+              <p>Streaming (SSE), behind a reverse proxy, templ and HTMX. Link all existing integration guides from the README.</p>
+            </div>
+          </div>
+          <div class="migration-step">
+            <div class="migration-num">4</div>
+            <div class="migration-content">
+              <h4>Close the <code>Validate()</code> hole and document the defaults</h4>
+              <p>
+                Reject <code>"*"</code> in <code>AllowedOrigins</code> with <code>AllowCredentials</code>. Document the
+                in-list wildcard at the field. Warn on <code>WriteTimeout</code> for streams. Put the go1.27.4
+                advisory in the <code>MaxBodySize</code> doc comment.
+              </p>
+            </div>
+          </div>
+          <div class="migration-step">
+            <div class="migration-num">5</div>
+            <div class="migration-content">
+              <h4>Correct the contradictions</h4>
+              <p>
+                FEATURES.md line 218, README lines 11 and 863, <code>doc.go</code> capability list, health path
+                wording, DOMAIN_LANGUAGE.md ETag and RateLimit entries, ROADMAP.md line 13, the missing redis example.
+              </p>
+            </div>
+          </div>
+          <div class="migration-step">
+            <div class="migration-num">6</div>
+            <div class="migration-content">
+              <h4>Fix the teaching surfaces outside this repo</h4>
+              <p>
+                go-cqrs-lite recipe &sect;2.47 and the taskmanager example (recovery, body limits, request IDs,
+                health, nonce); the appkit preset (middleware passthrough, compression, CSRF, rate limiting legs);
+                appkit's duplicate <code>BodyLimit</code> and nonce generator. These are cross-repo items and need an
+                owner decision in each repo.
+              </p>
+            </div>
+          </div>
+          <div class="migration-step">
+            <div class="migration-num">7</div>
+            <div class="migration-content">
+              <h4>Publish a "not included" list and triage the ten feature asks</h4>
+              <p>
+                Section 07, as a README section and a roadmap input. The first three candidates by demand: Recovery
+                body hook, configurable health body, <code>NonceConfig</code> Report-Only.
+              </p>
+            </div>
+          </div>
+          <div class="migration-step">
+            <div class="migration-num">8</div>
+            <div class="migration-content">
+              <h4>Extract "Non-Obvious Behaviors" into <code>docs/gotchas.md</code> and slim AGENTS.md</h4>
+              <p>
+                Consumers and agents get the invariants without the lint rules; the erraudit and daemon history
+                moves to a referenced file (TODO_LIST.md:32).
+              </p>
+            </div>
+          </div>
+          <div class="migration-step">
+            <div class="migration-num">9</div>
+            <div class="migration-content">
+              <h4>Marketing layer</h4>
+              <p>
+                Website or docs index (TODO_LIST.md:34), live coverage badge (TODO_LIST.md:28), benchmarks and
+                consumer count in the README, embed the existing diagrams (TODO_LIST.md:39), tag security fixes within
+                days.
+              </p>
+            </div>
+          </div>
+
+          <h3>Not verified for this report</h3>
+          <ul>
+            <li>Whether the <code>MaxBodySize</code> doc comment already carries the go1.27.4 advisory.</li>
+            <li>
+              Whether <code>SecurityHeadersConfig</code> already offers TLS-gated HSTS or a sensitive-page
+              Cache-Control preset (the testing ask in section 07).
+            </li>
+            <li>The README's health path wording against <code>health.go</code> (D9).</li>
+            <li>
+              The "88 projects import it" figure quoted by business-networking; the internal audit in
+              <code>docs/review/lint/000-index.md</code> says 65 fleet consumers.
+            </li>
+            <li>
+              Advisory identifiers GO-2026-6859 and CVE-2026-97054 were taken from the reviews and the repo's own
+              notes, not from the upstream databases.
+            </li>
+          </ul>
+        </section>
+
+        <section id="appendix">
+          <h2><span class="num">&diams;</span>Appendix: review index</h2>
+          <p>
+            Tier is this report's normalization. Scores are as printed in each review; formats differ (percentage,
+            n/100, or none).
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Project</th>
+                <th>Date</th>
+                <th>Tier</th>
+                <th>Score</th>
+                <th>Pin / latest cited</th>
+                <th>Headline finding</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>ai-router-implementation</td><td>11-22</td><td>Declined, service</td><td>0 of 9</td><td>none / v1.9.0</td><td>Hand-rolled "miniature httputil"; server_timing strong fit</td></tr>
+              <tr><td>audiblesync</td><td>11-13</td><td>Indirect</td><td>partial</td><td>v1.8.0 indirect</td><td>HOLD; Timeout called an anti-feature for SSE</td></tr>
+              <tr><td>browser-history</td><td>11-08</td><td>Direct</td><td>77</td><td>v1.8.0</td><td>httpspec found the upstream CORS Vary bug; prod pin lagged</td></tr>
+              <tr><td>business-networking</td><td>11-10</td><td>Declined, structural</td><td>none</td><td>none / v1.8.0</td><td>CLI with outbound calls only; looked for client helpers</td></tr>
+              <tr><td>ChastityAPI</td><td>11-06</td><td>Direct</td><td>77</td><td>v1.8.0</td><td>Misread CSRF as attestation; httpspec missed</td></tr>
+              <tr><td>Code-To-CV-Agent</td><td>11-13</td><td>Indirect</td><td>n/a</td><td>v1.8.0 indirect</td><td>Correct paved-road adoption; httpspec optional</td></tr>
+              <tr><td>cqrs-htmx</td><td>11-22</td><td>Direct</td><td>83</td><td>v1.9.0</td><td>Substrate; go1.27.4 floor watch item</td></tr>
+              <tr><td>cqrs-htmx-w3</td><td>11-22</td><td>Direct (duplicate file)</td><td>83</td><td>v1.9.0</td><td>Byte-identical to cqrs-htmx</td></tr>
+              <tr><td>CV</td><td>11-07</td><td>Direct</td><td>91</td><td>v1.8.0</td><td>One duplicate left: CSP nonce (encoding difference)</td></tr>
+              <tr><td>Cyberdom</td><td>11-22</td><td>Declined, service</td><td>0</td><td>none / v1.9.0</td><td>~440 hand-rolled lines; nosniff and recovery pending (T19)</td></tr>
+              <tr><td>dnsblockd</td><td>11-22</td><td>Indirect</td><td>n/a</td><td>v1.8.0 indirect</td><td>Owns its middleware layer with Chromium-pinned contracts</td></tr>
+              <tr><td>docs-gates</td><td>11-23</td><td>Declined, structural</td><td>0</td><td>none / v1.9.0</td><td>No HTTP surface; README "four dependencies" vs go.mod</td></tr>
+              <tr><td>GmbH</td><td>11-22</td><td>Direct, shallow</td><td>16%</td><td>v1.7.0</td><td>CORS wildcard plus credentials; no Recovery, no body limit</td></tr>
+              <tr><td>go-aichat</td><td>11-03</td><td>Declined, structural</td><td>0</td><td>none / v1.7.0</td><td>Example app hand-rolls health, shutdown, recovery</td></tr>
+              <tr><td>go-appkit</td><td>11-03</td><td>Direct, shallow</td><td>69 to 72</td><td>v1.7.0 then v1.8.0</td><td>CORS, ClientIP, compression, trusted proxy untouched</td></tr>
+              <tr><td>go-compliance</td><td>11-19</td><td>Declined, service</td><td>32 to 50</td><td>none / v1.9.0</td><td>WriteTimeout default "a trap"; dashboard unhardened</td></tr>
+              <tr><td>go-cqrs-lite</td><td>11-22</td><td>Direct, shallow</td><td>8%</td><td>v1.8.0 (recipe v1.5.0)</td><td>One function of ~60; the example teaches gaps</td></tr>
+              <tr><td>google-domain-detector</td><td>11-09</td><td>Declined, structural</td><td>none</td><td>none / v1.8.0</td><td>"No client-side code at all"</td></tr>
+              <tr><td>GoReleaser-Wizard</td><td>11-22</td><td>Declined, structural</td><td>0</td><td>none / v1.9.0</td><td>CLI and TUI; no net/http</td></tr>
+              <tr><td>go-service-template</td><td>11-23</td><td>Indirect</td><td>50</td><td>v1.8.0 indirect</td><td>Half the surface unwired in the preset; compression absent</td></tr>
+              <tr><td>go-taskqueue</td><td>11-08, refreshed 11-22</td><td>Declined, service</td><td>n/a</td><td>server_timing v1.0.3</td><td>KEEP OUT root; no token gate; CSRF differs</td></tr>
+              <tr><td>index</td><td>11-04, refreshed 11-06</td><td>Indirect</td><td>n/a</td><td>v1.8.0 indirect</td><td>Never import directly; MaxBodySize gap on admin POSTs</td></tr>
+              <tr><td>invoices</td><td>11-08</td><td>Declined, service</td><td>n/a</td><td>none / v1.8.0</td><td>DEFER root; server_timing TRIAL; Timeout vs SSE</td></tr>
+              <tr><td>io-surface</td><td>11-07</td><td>Declined, structural</td><td>n/a</td><td>none / v1.8.0</td><td>Zero network I/O</td></tr>
+              <tr><td>journal</td><td>11-08, refreshed 11-22</td><td>Direct, shallow</td><td>58</td><td>v1.8.0</td><td>Two open upstream asks: Recovery body hook, health body</td></tr>
+              <tr><td>knowledge-graph</td><td>11-22</td><td>Declined, structural</td><td>n/a</td><td>none / v1.9.0</td><td>No net/http usage</td></tr>
+              <tr><td>media-atlas</td><td>11-22</td><td>Direct, shallow</td><td>50</td><td>v1.8.0</td><td>Type borrow plus httpspec; 1.3 MB JS served raw</td></tr>
+              <tr><td>nextd</td><td>11-17, 11-18</td><td>Declined, service</td><td>8</td><td>none / v1.9.0</td><td>Justified; Sscanf query parse, raw err.Error() on the wire</td></tr>
+              <tr><td>nsfw-classifier</td><td>11-04</td><td>Direct</td><td>78</td><td>v1.5.0</td><td>AllowPrivateNetwork and httpspec packs unused</td></tr>
+              <tr><td>offline-banner</td><td>11-18</td><td>Declined, structural</td><td>n/a</td><td>none / v1.9.0</td><td>No Go code; httpspec seen as internal test source</td></tr>
+              <tr><td>PapDashboard</td><td>11-05</td><td>Direct, shallow</td><td>18</td><td>v1.8.0</td><td>Five symbols, four of five sites tests; everything else hand-rolled</td></tr>
+              <tr><td>pbx-lens</td><td>11-04, refreshed 11-12</td><td>Direct</td><td>80</td><td>v1.8.0</td><td>Awaiting NonceConfig Report-Only</td></tr>
+              <tr><td>printer-monitor</td><td>11-22</td><td>Declined, structural</td><td>n/a</td><td>none / v1.9.0</td><td>Rust crate</td></tr>
+              <tr><td>profileagent</td><td>11-17</td><td>Declined, structural</td><td>n/a</td><td>none / v1.9.0</td><td>Library plus CLI, no server</td></tr>
+              <tr><td>project-discovery-daemon</td><td>11-22</td><td>Declined, service</td><td>0</td><td>none / v1.9.0</td><td>No recovery, no security headers on the admin bridge</td></tr>
+              <tr><td>quotaboard</td><td>11-22</td><td>Direct</td><td>81</td><td>v1.9.0</td><td>Owns the whole chain; weaker CSP baseline; commitRecorder twin</td></tr>
+              <tr><td>standard-bug-tracking-schema</td><td>11-22</td><td>Declined, service</td><td>0</td><td>none / v1.9.0</td><td>362-line re-implementation; unsynchronized limiter map</td></tr>
+              <tr><td>summit-planner</td><td>11-19 to 11-21</td><td>Declined, service (one type pinned)</td><td>n/a</td><td>v1.8.0</td><td>Suite called "production-service ceremony" for a loopback tool</td></tr>
+              <tr><td>testing</td><td>11-17</td><td>Declined, service</td><td>7</td><td>v1.8.0 (server wrapper)</td><td>~700 hand-rolled lines; spoofable rate-limit key</td></tr>
+              <tr><td>webphone</td><td>11-04, re-verified 11-22</td><td>Direct</td><td>95</td><td>v1.9.0</td><td>Deepest adopter; scoped gzip by design</td></tr>
+              <tr><td>wise-transaction-visualization</td><td>11-22</td><td>Declined, structural</td><td>n/a</td><td>none / v1.9.0</td><td>No HTTP surface; future default foundation</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <footer class="footer">
+          Generated 2026-11-27 &middot; Corpus: 41 consumer reviews dated 2026-11-03 to 2026-11-23 &middot; Library
+          checked at v1.9.0, HEAD 34dbf05
         </footer>
       </main>
     </div>
