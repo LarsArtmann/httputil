@@ -40,6 +40,23 @@ func TestCORSValidationErrorsClassified(t *testing.T) {
 	)
 }
 
+func TestCORSWildcardOriginErrorIsClassifiedRejection(t *testing.T) {
+	t.Parallel()
+
+	cfg := DefaultCORSConfig()
+	cfg.AllowAllOrigins = false
+	cfg.AllowCredentials = true
+	cfg.AllowedOrigins = []string{"*"}
+
+	assertValidationClassified(
+		t,
+		cfg.Validate(),
+		errCredentialsWithWildcardOrigin,
+		codeCorsCredentialsWithWildcardOrigin,
+		errorfamily.Rejection,
+	)
+}
+
 func TestCORSErrorCarriesContext(t *testing.T) {
 	t.Parallel()
 

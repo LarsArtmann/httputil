@@ -429,3 +429,66 @@ func TestCORSConfig_Validate_AcceptsDefaultMethods(t *testing.T) {
 		t.Fatalf("Validate() error = %v, want nil for DefaultCORSConfig", err)
 	}
 }
+
+// TestCORSConfig_Validate_RejectsWildcardOriginInListWithCredentials pins
+// that a "*" entry inside AllowedOrigins counts as a wildcard: combined with
+// AllowCredentials it must fail Validate, because the middleware reflects
+// every origin together with Access-Control-Allow-Credentials: true.
+func TestCORSConfig_Validate_RejectsWildcardOriginInListWithCredentials(t *testing.T) {
+	t.Parallel()
+
+	cfg := DefaultCORSConfig()
+	cfg.AllowAllOrigins = false
+	cfg.AllowCredentials = true
+	cfg.AllowedOrigins = []string{"https://app.example.com", "*"}
+
+	err := cfg.Validate()
+	if err == nil {
+		t.Fatal("Validate() error = nil, want error for a \"*\" entry in AllowedOrigins with AllowCredentials")
+	}
+
+	if !errors.Is(err, errCredentialsWithWildcardOrigin) {
+		t.Errorf("Validate() error = %v, want errCredentialsWithWildcardOrigin", err)
+	}
+}
+
+// TestCORSConfig_Validate_AcceptsWildcardOriginInListWithoutCredentials
+// pins that the new check is scoped to credentials: a wildcard entry alone
+// stays valid.
+func TestCORSConfig_Validate_AcceptsWildcardOriginInListWithoutCredentials(t *testing.T) {
+	t.Parallel()
+
+	cfg := DefaultCORSConfig()
+	cfg.AllowAllOrigins = false
+	cfg.AllowCredentials = false
+	cfg.AllowedOrigins = []string{"https://app.example.com", "*"}
+
+	if err := cfg.Validate(); err != nil {
+		t.Errorf("Validate() error = %v, want nil without credentials", err)
+	}
+}
+
+// TestCORS_WildcardOriginInListWithCredentials_ReflectsOrigin pins why the
+// rejected configuration is a hazard: the middleware echoes any Origin.
+func TestCORS_WildcardOriginInListWithCredentials_ReflectsOrigin(t *testing.T) {
+	t.Parallel()
+
+	cfg := DefaultCORSConfig()
+	cfg.AllowAllOrigins = false
+	cfg.AllowCredentials = true
+	cfg.AllowedOrigins = []string{"*"}
+
+	handler := CORS(cfg)(newNoOpHandler())
+	req := newTestRequest(http.MethodGet, "/", "https://attacker.example")
+	rec := newRecorder()
+
+	handler.ServeHTTP(rec, req)
+
+	if got, want := rec.Header().Get("Access-Control-Allow-Origin"), "https://attacker.example"; got != want {
+		t.Errorf("Access-Control-Allow-Origin = %q, want %q", got, want)
+	}
+
+	if got, want := rec.Header().Get("Access-Control-Allow-Credentials"), "true"; got != want {
+		t.Errorf("Access-Control-Allow-Credentials = %q, want %q", got, want)
+	}
+}

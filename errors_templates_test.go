@@ -22,6 +22,7 @@ var allHTTputilErrorCodes = []Code{
 	codeCompressionPoolTypeUnexpected,
 
 	codeCorsCredentialsWithAllOrigins,
+	codeCorsCredentialsWithWildcardOrigin,
 	codeCorsMaxAgeNegative,
 	codeCorsMethodsEmpty,
 

@@ -189,6 +189,12 @@ var errorTemplates = map[string]errorfamily.MessageTemplate{
 		Fix:    "Set AllowAllOrigins=false and list specific origins in AllowedOrigins, or disable AllowCredentials.",
 		WayOut: "Start from DefaultCORSConfig() and change one field at a time.",
 	},
+	string(codeCorsCredentialsWithWildcardOrigin): {
+		What:   "CORS configuration combines credentials with a wildcard origin entry",
+		Why:    "CORSConfig has AllowCredentials=true and a \"*\" entry in AllowedOrigins ({allowed_origins}); the middleware reflects every requesting origin, so any site could make credentialed requests.",
+		Fix:    "Remove the \"*\" entry and list specific origins in AllowedOrigins, or disable AllowCredentials.",
+		WayOut: "Start from DefaultCORSConfig(), set AllowAllOrigins=false, and list origins.",
+	},
 	string(codeCorsMaxAgeNegative): {
 		What:   "CORS preflight cache duration is negative",
 		Why:    "CORSConfig.MaxAge is {max_age}; preflight cache durations cannot be negative.",

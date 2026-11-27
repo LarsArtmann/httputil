@@ -2,6 +2,7 @@ package httputil
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -71,14 +72,18 @@ func DefaultCORSConfig() CORSConfig {
 // an invalid config is unacceptable input, retrying without changing it
 // cannot succeed.
 const (
-	codeCorsCredentialsWithAllOrigins = Code("cors.credentials_with_all_origins")
-	codeCorsMaxAgeNegative            = Code("cors.max_age_negative")
-	codeCorsMethodsEmpty              = Code("cors.methods_empty")
+	codeCorsCredentialsWithAllOrigins     = Code("cors.credentials_with_all_origins")
+	codeCorsCredentialsWithWildcardOrigin = Code("cors.credentials_with_wildcard_origin")
+	codeCorsMaxAgeNegative                = Code("cors.max_age_negative")
+	codeCorsMethodsEmpty                  = Code("cors.methods_empty")
 )
 
 var (
 	errCredentialsWithAllOrigins = codeCorsCredentialsWithAllOrigins.Rejection(
 		"CORSConfig: AllowCredentials=true with AllowAllOrigins=true is not permitted by the CORS spec",
+	)
+	errCredentialsWithWildcardOrigin = codeCorsCredentialsWithWildcardOrigin.Rejection(
+		`CORSConfig: AllowCredentials=true with a "*" entry in AllowedOrigins is not permitted by the CORS spec`,
 	)
 	errNegativeMaxAge = codeCorsMaxAgeNegative.Rejection("CORSConfig: MaxAge must not be negative")
 	errMethodsEmpty   = codeCorsMethodsEmpty.Rejection(
@@ -88,12 +93,18 @@ var (
 
 // Validate checks the CORSConfig for invalid combinations and returns an error
 // describing the first issue found. A valid config can be used with CORS without
-// causing browser-side CORS failures.
+// causing browser-side CORS failures. AllowCredentials is rejected with a
+// wildcard origin in either form: the AllowAllOrigins field or a "*" entry in
+// AllowedOrigins (the middleware reflects every origin in both cases).
 func (c CORSConfig) Validate() error {
 	if c.AllowCredentials && c.AllowAllOrigins {
 		return errCredentialsWithAllOrigins.
 			WithContextAny("allow_credentials", c.AllowCredentials).
 			WithContextAny("allow_all_origins", c.AllowAllOrigins)
+	}
+
+	if c.AllowCredentials && slices.Contains(c.AllowedOrigins, "*") {
+		return errCredentialsWithWildcardOrigin.WithContext("allowed_origins", strings.Join(c.AllowedOrigins, ", "))
 	}
 
 	if len(c.AllowedMethods) == 0 {
