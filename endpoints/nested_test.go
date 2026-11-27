@@ -57,9 +57,9 @@ func TestHandleNested_MountsSubtreeOnceAndRecordsMountAndManifest(t *testing.T) 
 	}
 
 	want := []Route{
+		{Method: "", Pattern: "/dashboard/", Summary: "Event-store UI"},
 		{Method: "GET", Pattern: "/dashboard/-/versionz", Summary: "Build info"},
 		{Method: "GET", Pattern: "/dashboard/{$}", Summary: "Dashboard root"},
-		{Method: "", Pattern: "/dashboard/", Summary: "Event-store UI"},
 	}
 	got := registry.Routes()
 
@@ -119,7 +119,7 @@ func TestHandleNested_RecordsChildMethodSeparatelyFromPattern(t *testing.T) {
 
 	routes := registry.Routes()
 
-	if got, want := routes[0], (Route{Method: "POST", Pattern: "/dashboard/-/reload", Summary: "Reload"}); got != want {
+	if got, want := routes[1], (Route{Method: "POST", Pattern: "/dashboard/-/reload", Summary: "Reload"}); got != want {
 		t.Errorf("manifest row = %+v, want %+v", got, want)
 	}
 }
@@ -293,7 +293,7 @@ func TestHandleNested_ChildPatternEmpty_RejectsManifestAndMountsNothing(t *testi
 		t.Errorf("err = %v, want errChildPatternEmpty", err)
 	}
 
-	assertNestedRegistrationRejected(t, registry, mux, "/dashboard/")
+	assertNestedRegistrationRejected(t, registry, mux)
 }
 
 func TestHandleNested_ChildPatternNotRelative_RejectsManifest(t *testing.T) {
@@ -314,7 +314,7 @@ func TestHandleNested_ChildPatternNotRelative_RejectsManifest(t *testing.T) {
 		t.Errorf("err = %v, want errChildPatternNotRelative", err)
 	}
 
-	assertNestedRegistrationRejected(t, registry, mux, "/dashboard/")
+	assertNestedRegistrationRejected(t, registry, mux)
 }
 
 func TestHandleNested_InvalidUTF8ChildPattern_RejectsManifest(t *testing.T) {
@@ -335,7 +335,7 @@ func TestHandleNested_InvalidUTF8ChildPattern_RejectsManifest(t *testing.T) {
 		t.Errorf("err = %v, want errPatternInvalidUTF8", err)
 	}
 
-	assertNestedRegistrationRejected(t, registry, mux, "/dashboard/")
+	assertNestedRegistrationRejected(t, registry, mux)
 }
 
 func TestHandleNested_InvalidUTF8ChildMethod_RejectsManifest(t *testing.T) {
@@ -356,7 +356,7 @@ func TestHandleNested_InvalidUTF8ChildMethod_RejectsManifest(t *testing.T) {
 		t.Errorf("err = %v, want errMethodInvalidUTF8", err)
 	}
 
-	assertNestedRegistrationRejected(t, registry, mux, "/dashboard/")
+	assertNestedRegistrationRejected(t, registry, mux)
 }
 
 func TestHandleNested_InvalidUTF8ChildSummary_RejectsManifest(t *testing.T) {
@@ -377,7 +377,7 @@ func TestHandleNested_InvalidUTF8ChildSummary_RejectsManifest(t *testing.T) {
 		t.Errorf("err = %v, want errSummaryInvalidUTF8", err)
 	}
 
-	assertNestedRegistrationRejected(t, registry, mux, "/dashboard/")
+	assertNestedRegistrationRejected(t, registry, mux)
 }
 
 func TestHandleNested_DuplicateChildPattern_ReturnsErrorNamingIt(t *testing.T) {
@@ -557,7 +557,7 @@ func TestHandleNested_ConcurrentRegistrations_AreRaceFree(t *testing.T) {
 
 // assertNestedRegistrationRejected checks that a rejected nested registration
 // left neither a listing row nor a mounted handler behind.
-func assertNestedRegistrationRejected(t *testing.T, registry *Registry, mux *http.ServeMux, mount string) {
+func assertNestedRegistrationRejected(t *testing.T, registry *Registry, mux *http.ServeMux) {
 	t.Helper()
 
 	if routes := registry.Routes(); len(routes) != 0 {
@@ -565,7 +565,7 @@ func assertNestedRegistrationRejected(t *testing.T, registry *Registry, mux *htt
 	}
 
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, mount, nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/dashboard/", nil))
 
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want %d (the mount must not be registered)", rec.Code, http.StatusNotFound)

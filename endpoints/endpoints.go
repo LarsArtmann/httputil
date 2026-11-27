@@ -394,7 +394,7 @@ func (r *Registry) nestedRoutes(pattern string, child []Route) ([]Route, error) 
 
 	taken := make(map[routeKey]struct{}, len(child))
 	for _, route := range r.Routes() {
-		taken[routeKey{method: route.Method, pattern: route.Pattern}] = struct{}{}
+		taken[route.key()] = struct{}{}
 	}
 
 	nested := make([]Route, 0, len(child))
@@ -411,7 +411,7 @@ func (r *Registry) nestedRoutes(pattern string, child []Route) ([]Route, error) 
 			Summary: route.Summary,
 		}
 
-		key := routeKey{method: joined.Method, pattern: joined.Pattern}
+		key := joined.key()
 		if _, listed := taken[key]; listed {
 			return nil, fmt.Errorf("%w: %q", errNestedRouteDuplicate, displayPattern(key.method, key.pattern))
 		}
@@ -449,11 +449,31 @@ func validateNestedRoute(route Route) error {
 	return nil
 }
 
-// routeKey identifies a listing row: two rows with the same method and pattern
-// render as the same endpoint, so they are duplicates regardless of summary.
+// routeKey identifies a listing row: two rows with the same method and the same
+// path render as the same endpoint, so they are duplicates regardless of
+// summary.
 type routeKey struct {
 	method  string
 	pattern string
+}
+
+// key normalizes a route for duplicate detection. A ServeMux pattern carries
+// its method inside the pattern string ("GET /users/{id}") while a nested
+// manifest row carries it in Method, so both are reduced to (method, path); a
+// host-scoped pattern keeps its full form, since "example.com/x" is not the
+// same endpoint as a host-less "/x".
+func (route Route) key() routeKey {
+	method := methodOf(route.Pattern)
+	if method == "" {
+		return routeKey{method: route.Method, pattern: route.Pattern}
+	}
+
+	path := strings.TrimLeft(route.Pattern[len(method):], " \t")
+	if !strings.HasPrefix(path, "/") {
+		return routeKey{method: method, pattern: route.Pattern}
+	}
+
+	return routeKey{method: method, pattern: path}
 }
 
 // displayPattern renders a route the way ServeMux writes a pattern: the method,
