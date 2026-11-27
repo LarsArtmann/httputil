@@ -281,7 +281,7 @@ fmt.Println("request_id_logged:", strings.Contains(logs.String(), "request_id=")
 
 #### Server-sent events and other long-lived responses
 
-Use when: no `Timeout` (a deadline would end the stream), `WriteTimeout` zero, `text/event-stream` kept out of compression.
+Use when: no `Timeout` (a deadline would end the stream), `WriteTimeout` zero, `text/event-stream` kept out of compression. The [streaming guide](docs/integrations/streaming.md) explains each choice and lists what every middleware does to a stream.
 
 <!-- mirrors: Example_recipes_streaming -->
 
@@ -539,6 +539,8 @@ A hook that panics is logged and swallowed, so a buggy integration cannot replac
 
 ### Request Timeout
 
+Do not use it on routes that stream (SSE, long-lived bodies): the deadline ends the stream. See the [streaming guide](docs/integrations/streaming.md).
+
 Enforces a deadline on the request context. The handler must respect context cancellation.
 
 ```go
@@ -560,6 +562,8 @@ handler := httputil.LoggingFromContext(slog.Default(), LoggerFromContext)(mux)
 ```
 
 ### Response Compression
+
+Streamed responses work through `Compression`; `Flush` is forwarded. Details and the `text/event-stream` choice are in the [streaming guide](docs/integrations/streaming.md).
 
 Transparent response compression negotiated from the client's `Accept-Encoding` header. Supports gzip and deflate out of the box, respects RFC 7231 q-values, and leaves small responses, non-2xx statuses, and already-encoded responses uncompressed. Requests without an `Accept-Encoding` header are served uncompressed by default (minimal clients and probes may not decompress); set `AbsentEncoding: httputil.AbsentEncodingFirstConfigured` to restore the pre-v1.2 behavior of compressing for header-less clients. `Vary: Accept-Encoding` is added to every response — compressed or not — so shared caches key on the negotiation instead of serving a compressed representation to a client that cannot decode it. Requests carrying a `Range` header always pass through uncompressed — byte-offset responses must be the verbatim representation, so compressing them would break range semantics.
 
@@ -646,6 +650,8 @@ For domain types (`etag.ETag`, `etag.ParseETag`, `etag.MatchesIfNoneMatch`, etc.
 Ready-made counters for go-etag's observability hooks (`OnETagGenerated`, `On304`, `OnBufferOverflow`) live in go-etag itself: [`github.com/larsartmann/go-etag/metrics`](https://github.com/larsartmann/go-etag/tree/master/metrics) (`metrics.Attach(cfg)` returns the config plus atomic counters with a `HitRatio()` accessor). The package moved out of this repo (it shipped here briefly as the `etagmetrics` sub-module in v1.3.0) to live next to the hooks it counts.
 
 ### HTTP Server
+
+The default `WriteTimeout` is 30 seconds. A server that streams needs `WriteTimeout: 0`; see the [streaming guide](docs/integrations/streaming.md). Behind a reverse proxy, start with the [reverse-proxy guide](docs/integrations/reverse-proxy.md).
 
 A configurable `http.Server` wrapper with sensible timeout defaults and lifecycle helpers. Errors from `Start`/`StartTLS` arrive only after the failure is fully settled (listener closed, `ListenerAddr` reports not-listening), so restarting the same server after a failure is always safe; starting a listening server returns the classified `server.already_started` error instead of binding an orphan listener.
 
