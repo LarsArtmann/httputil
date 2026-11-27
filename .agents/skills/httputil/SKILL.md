@@ -63,7 +63,7 @@ promising a feature, check [Not included](../../../README.md#not-included).
 
 1. Build the stack with `NewMiddlewareStack().Add(...)`, call `Validate()`, then `Build()`. `Build` does not validate.
 2. Wrap the fully composed handler in `httpspec.Run(t, handler)`. See the [Behavioral Spec Suite](../../../README.md#behavioral-spec-suite).
-3. Walk the [Production checklist](../../../README.md#production-checklist) once before the service takes outside traffic.
+3. Walk the [Production checklist](../../../README.md#production-checklists) once before the service takes outside traffic.
 4. Behind a reverse proxy, read the [reverse-proxy guide](../../../docs/integrations/reverse-proxy.md) before keying a limiter or configuring CSRF.
 5. For templ or HTMX, read the [templ and HTMX guide](../../../docs/integrations/templ-htmx.md); pass the nonce as a raw string.
 
@@ -84,7 +84,7 @@ When a repo's review asks whether to adopt httputil:
 2. Name the service shape and the matching recipe.
 3. List what the service hand-rolls that the recipe covers, as rows of the
    [hand-rolled table](../../../README.md#before-you-hand-roll).
-4. List the [checklist](../../../README.md#production-checklist) rows the
+4. List the [checklist](../../../README.md#production-checklists) rows the
    current configuration fails.
 5. Note the pinned version against
    [What's new since your pin](../../../README.md#whats-new-since-your-pin).

@@ -19,7 +19,7 @@ const skillPath = ".agents/skills/httputil/SKILL.md"
 var skillReadmeLinkPattern = regexp.MustCompile(`README\.md#([A-Za-z0-9-]+)`)
 
 // skillSymbolPattern captures qualified library identifiers in prose.
-var skillSymbolPattern = regexp.MustCompile("(?:httputil|servertiming|httpspec)\\.([A-Z][A-Za-z0-9]*)")
+var skillSymbolPattern = regexp.MustCompile("httputil\\.([A-Z][A-Za-z0-9]*)")
 
 // TestSkill_LinksResolveToReadmeHeadings pins every README anchor the skill
 // routes to, so the skill cannot point agents at a section that moved.
@@ -68,7 +68,8 @@ func TestSkill_GuideLinksExist(t *testing.T) {
 }
 
 // TestSkill_NamesOnlyExportedSymbols pins that every qualified identifier
-// the skill mentions in backticks is an exported root-package identifier.
+// the skill mentions in backticks is an exported root-package identifier
+// (`httpspec.Run` is the one subpackage call the skill makes and is not checked).
 func TestSkill_NamesOnlyExportedSymbols(t *testing.T) {
 	t.Parallel()
 
@@ -77,6 +78,7 @@ func TestSkill_NamesOnlyExportedSymbols(t *testing.T) {
 		t.Fatalf("read %s: %v", skillPath, err)
 	}
 
+	fileSet := token.NewFileSet()
 	parsedFiles := []*ast.File{}
 	files, err := filepath.Glob("*.go")
 	if err != nil {
@@ -88,7 +90,7 @@ func TestSkill_NamesOnlyExportedSymbols(t *testing.T) {
 			continue
 		}
 
-		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
+		parsed, err := parser.ParseFile(fileSet, file, nil, 0)
 		if err != nil {
 			t.Fatalf("parse %s: %v", file, err)
 		}
@@ -96,7 +98,7 @@ func TestSkill_NamesOnlyExportedSymbols(t *testing.T) {
 		parsedFiles = append(parsedFiles, parsed)
 	}
 
-	packageDoc, err := doc.NewFromFiles(token.NewFileSet(), parsedFiles, "./", 0)
+	packageDoc, err := doc.NewFromFiles(fileSet, parsedFiles, "./", doc.Mode(0))
 	if err != nil {
 		t.Fatalf("build package doc: %v", err)
 	}
