@@ -25,6 +25,8 @@ var readmeTagPattern = regexp.MustCompile("<[^>]*>")
 func readmeSlug(heading string) string {
 	heading = strings.ToLower(readmeTagPattern.ReplaceAllString(heading, ""))
 	heading = strings.TrimSpace(heading)
+	heading = strings.TrimLeft(heading, "# ")
+	heading = strings.TrimSpace(heading)
 	heading = readmeNonSlugPattern.ReplaceAllString(heading, "")
 	heading = strings.ReplaceAll(heading, " ", "-")
 
@@ -77,7 +79,8 @@ func TestReadme_LinksAndAnchorsResolve(t *testing.T) {
 			t.Fatalf("read %s: %v", document, err)
 		}
 
-		for _, link := range readmeLinkPattern.FindAllStringSubmatch(string(content), -1) {
+		prose := readmeFencePattern.ReplaceAllString(string(content), "")
+		for _, link := range readmeLinkPattern.FindAllStringSubmatch(prose, -1) {
 			target := strings.TrimSpace(link[1])
 			if target == "" || strings.Contains(target, "://") || strings.HasPrefix(target, "mailto:") {
 				continue
