@@ -413,7 +413,7 @@ handler := httputil.CORS(cfg)(mux)
 
 Preflight `OPTIONS` requests receive `204 No Content` automatically. Set `OptionsPassthrough` to forward them to your handler instead. Wildcard patterns like `*.example.com` match subdomains. Set `AllowPrivateNetwork: true` to answer Chrome's Local Network Access preflights with `Access-Control-Allow-Private-Network: true` (needed when pages from a less-private network fetch LAN or localhost subresources).
 
-Use `cfg.Validate()` to catch invalid configurations at startup (e.g., `AllowCredentials: true` with `AllowAllOrigins: true` which browsers reject).
+Use `cfg.Validate()` to catch invalid configurations at startup: it rejects `AllowCredentials: true` with a wildcard origin in either form, the `AllowAllOrigins` field or a `"*"` entry in `AllowedOrigins` (the middleware reflects every origin in both cases, so any site could make credentialed requests), an empty `AllowedMethods`, and a negative `MaxAge`.
 
 ### Client IP Extraction
 
@@ -1108,18 +1108,18 @@ Further reading: [benchmarks](docs/benchmarks.md), [the v1 stability contract](d
 
 ### `CORSConfig` fields
 
-| Field                 | Type       | Default                                                | Description                                                                     |
-| --------------------- | ---------- | ------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| `AllowedOrigins`      | `[]string` | `["*"]`                                                | Origins permitted in CORS responses (supports `*.example.com`)                  |
-| `AllowedMethods`      | `[]string` | `["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"]` | Allowed HTTP methods                                                            |
-| `AllowedHeaders`      | `[]string` | `["Content-Type", "Authorization", "X-Request-ID"]`    | Accepted request headers                                                        |
-| `ExposedHeaders`      | `[]string` | `[]`                                                   | Headers the browser may access                                                  |
-| `AllowCredentials`    | `bool`     | `false`                                                | Whether to send credentials                                                     |
-| `MaxAge`              | `int`      | `86400`                                                | Preflight cache duration in seconds                                             |
-| `AllowAllOrigins`     | `bool`     | `true`                                                 | Respond with `*` for any origin                                                 |
-| `OptionsPassthrough`  | `bool`     | `false`                                                | Forward OPTIONS to the next handler                                             |
-| `DenyUnmatched`       | `bool`     | `true`                                                 | Withhold `Allow-Origin` for origins not in `AllowedOrigins` (secure by default) |
-| `AllowPrivateNetwork` | `bool`     | `false`                                                | Answer Chrome Local Network Access preflights (preflight responses only)        |
+| Field                 | Type       | Default                                                | Description                                                                                                                                         |
+| --------------------- | ---------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AllowedOrigins`      | `[]string` | `["*"]`                                                | Origins permitted in CORS responses (supports `*.example.com`); a literal `"*"` entry reflects every origin and is rejected with `AllowCredentials` |
+| `AllowedMethods`      | `[]string` | `["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"]` | Allowed HTTP methods                                                                                                                                |
+| `AllowedHeaders`      | `[]string` | `["Content-Type", "Authorization", "X-Request-ID"]`    | Accepted request headers                                                                                                                            |
+| `ExposedHeaders`      | `[]string` | `[]`                                                   | Headers the browser may access                                                                                                                      |
+| `AllowCredentials`    | `bool`     | `false`                                                | Whether to send credentials; rejected with a wildcard origin in either form                                                                         |
+| `MaxAge`              | `int`      | `86400`                                                | Preflight cache duration in seconds                                                                                                                 |
+| `AllowAllOrigins`     | `bool`     | `true`                                                 | Respond with `*` for any origin; cannot be combined with `AllowCredentials` (rejected by `Validate()`)                                              |
+| `OptionsPassthrough`  | `bool`     | `false`                                                | Forward OPTIONS to the next handler                                                                                                                 |
+| `DenyUnmatched`       | `bool`     | `true`                                                 | Withhold `Allow-Origin` for origins not in `AllowedOrigins` (secure by default)                                                                     |
+| `AllowPrivateNetwork` | `bool`     | `false`                                                | Answer Chrome Local Network Access preflights (preflight responses only)                                                                            |
 
 `AllowPrivateNetwork` is independent of origin matching: a denied-origin preflight (`DenyUnmatched`, no `Allow-Origin`) still carries the header — the browser already fails that response at the missing `Allow-Origin`, so no capability is granted. Note the `MaxAge` interplay: browsers cache preflight results (including the LNA grant) for `Access-Control-Max-Age` seconds, so lowering `MaxAge` also shortens how long an LNA allowance survives a config rollback.
 

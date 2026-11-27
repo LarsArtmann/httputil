@@ -66,7 +66,7 @@ Plus `Chain()` and `Compose()` (bundle middlewares into one reusable `Middleware
 - `DenyUnmatched` option on `CORSConfig` — when true, withholds `Access-Control-Allow-Origin` for origins not in `AllowedOrigins`, preventing allowlist bypass via wildcard fallback. Default is `true` since v0.7.0.
 - `AllowPrivateNetwork` option on `CORSConfig` — when true, the preflight response carries `Access-Control-Allow-Private-Network: true` for Chrome's Private Network Access / Local Network Access check (pages from a less-private address space fetching LAN/localhost subresources). Preflight-only and opt-in (default `false`); never set on actual requests or with `OptionsPassthrough`.
 - Wildcard origin matching (e.g., `*.example.com`) rejects lookalike domains (`*.example.com.evil.com`).
-- `AllowCredentials: true` + `AllowAllOrigins: true` rejected at `Validate()` time (browsers reject this combination).
+- `AllowCredentials: true` with a wildcard origin rejected at `Validate()` time in both forms: `AllowAllOrigins: true` and a `"*"` entry in `AllowedOrigins` (browsers reject the combination; the middleware reflects every origin). Error code `cors.credentials_with_wildcard_origin` (Rejection).
 
 ### Compression Performance
 
