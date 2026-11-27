@@ -2,7 +2,7 @@
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/larsartmann/httputil.svg)](https://pkg.go.dev/github.com/larsartmann/httputil)
 [![Go Version](https://img.shields.io/badge/Go-1.27+-00ADD8)](https://go.dev)
-![Coverage](https://img.shields.io/badge/coverage-98.7%25-green)
+![Coverage](https://img.shields.io/badge/coverage-98.3%25-green)
 ![govulncheck](https://img.shields.io/badge/govulncheck-clean-brightgreen)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -1428,16 +1428,20 @@ Each row is a misconfiguration found in real consumers (the [consumer lint filin
 
 This project maintains strict quality standards enforced in CI:
 
-| Gate             | Command                                    | Status                                           |
-| ---------------- | ------------------------------------------ | ------------------------------------------------ |
-| Tests            | `go test -race -count=1 ./...`             | Passing                                          |
-| Race stress      | `go test -race -count=10 ./...`            | Passing                                          |
-| Coverage         | `go test -coverprofile=coverage.out ./...` | 98.7% httputil / 98.4% httpspec (threshold: 95%) |
-| Lint             | `golangci-lint run` (~70 linters)          | 0 issues                                         |
-| Vet              | `go vet ./...`                             | Clean                                            |
-| Vulnerabilities  | `govulncheck ./...`                        | None found                                       |
-| Nix flake        | `nix flake check`                          | All checks passed                                |
-| Module integrity | `go mod verify`                            | All modules verified                             |
+Used by 65 repositories in the owner's own fleet (same author, counted 2026-11-27 by `scripts/consumer-audit/run-audit.sh`: 65 consumers, 258 module pins, 1,835 call sites). Independent adoption is not counted here. Numbers come from [docs/benchmarks.md](docs/benchmarks.md), a committed 3s × 5 baseline with a `benchstat` comparison in CI.
+
+| Gate             | Command                                  | Status                                                                                                     |
+| ---------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Tests            | `go test -race -count=1 ./...`           | Passing                                                                                                    |
+| Race stress      | `go test -race -count=10 ./...`          | Passing                                                                                                    |
+| Coverage         | `go test -race -coverprofile` per module | 98.3% httputil, 97.3% httpspec, 100% server_timing (measured 2026-11-27 on go1.27.3; badge = root package) |
+| Lint             | `golangci-lint run` (~70 linters)        | 0 issues                                                                                                   |
+| Vet              | `go vet ./...`                           | Clean                                                                                                      |
+| Vulnerabilities  | `govulncheck ./...`                      | None found                                                                                                 |
+| Nix flake        | `nix flake check`                        | All checks passed                                                                                          |
+| Module integrity | `go mod verify`                          | All modules verified                                                                                       |
+| Doc links        | `TestReadme_LinksAndAnchorsResolve`      | README and guide anchors resolve on every test run                                                         |
+| README recipes   | `TestReadme_RecipeBlocksMirrorExamples`  | README code blocks equal the executed examples                                                             |
 
 ## Development
 
