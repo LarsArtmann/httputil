@@ -74,7 +74,7 @@ func TestReadme_RecipeBlocksMirrorExamples(t *testing.T) {
 	blocks := recipeFence.FindAllStringSubmatch(string(readme), -1)
 	mirrored := map[string]string{}
 	for _, block := range blocks {
-		mirrored[recipeMirrorMarker.FindStringSubmatch(block[0])[1]] = block[1]
+		mirrored[recipeMirrorMarker.FindStringSubmatch(block[0])[1]] = strings.TrimSpace(block[1])
 	}
 
 	for name, body := range examples {
@@ -150,7 +150,7 @@ func recipeExampleBodies(t *testing.T) map[string]string {
 			}
 		}
 
-		bodies[fn.Name.Name] = strings.Trim(string(source[start:end]), "\n")
+		bodies[fn.Name.Name] = strings.TrimSpace(string(source[start:end]))
 	}
 
 	return bodies

@@ -59,7 +59,7 @@ To check a handler against standard HTTP behavior, wrap it in `httpspec.Run(t, h
 
 #### Loopback tool, daemon or internal job
 
-Use when: the only callers are this process or localhost. Nothing is browser-facing, so there is no CORS, CSRF or nonce.
+Use when: ONLY callers are this process or localhost. Nothing is browser-facing, so there is no CORS, CSRF or nonce.
 
 <!-- mirrors: Example_recipes_loopbackTool -->
 ```go
