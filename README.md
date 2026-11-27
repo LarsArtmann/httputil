@@ -18,6 +18,7 @@ Start with a [recipe by service shape](#recipes-by-service-shape); it is a compl
 - [Quick Start](#quick-start)
 - [Recipes by service shape](#recipes-by-service-shape)
 - Features: [CORS Middleware](#cors-middleware), [Client IP Extraction](#client-ip-extraction), [Response Recording](#response-recording), [Middleware Chaining](#middleware-chaining), [Behavioral Spec Suite](#behavioral-spec-suite), [Security Headers](#security-headers), [CSP Nonce](#csp-nonce), [Request ID](#request-id), [Panic Recovery](#panic-recovery), [Request Timeout](#request-timeout), [Structured Logging](#structured-logging), [Response Compression](#response-compression), [Request Body Decompression](#request-body-decompression), [ETag / Conditional Requests](#etag--conditional-requests), [HTTP Server](#http-server), [Health Checks](#health-checks), [CSRF Protection](#csrf-protection), [Server-Timing](#server-timing), [Endpoints Listing](#endpoints-listing), [Rate Limiting](#rate-limiting), [Content Language Negotiation](#content-language-negotiation), [Error Classification](#error-classification)
+- [What's new since your pin](#whats-new-since-your-pin)
 - [API](#api)
 - [Handling errors from httputil](#handling-errors-from-httputil)
 - [Design](#design)
@@ -602,6 +603,32 @@ handler := httputil.Decompression(cfg)(mux)
 
 Use `cfg.Validate()` to catch invalid configurations at startup (e.g., negative `MaxDecompressionSize`).
 
+### Request Body Size Limit
+
+Rejects request bodies over a limit by wrapping `http.MaxBytesReader`. Reads past the limit return an error that the handler turns into `413 Request Entity Too Large`. There is no unlimited option: a limit of `0` rejects any non-empty body, and a negative limit fails `Validate()`.
+
+```go
+handler := httputil.MaxBodySize(1 << 20)(mux) // 1 MiB
+
+cfg := httputil.DefaultMaxBodySizeConfig() // MaxBytes: 1 MiB
+handler = httputil.MaxBodySizeMiddleware(cfg)(mux)
+```
+
+Place it outside `Decompression` when you want the limit to apply to the decompressed size. Build on **go1.27.4+** when you use it: see the [security note under Middleware Ordering](#middleware-ordering).
+
+### Request Metrics
+
+Records method, path, status and duration for every request through a recorder you supply. The library ships no metrics backend; the [Prometheus example](docs/integrations/prometheus-metrics.md) shows one.
+
+```go
+cfg := httputil.DefaultMetricsConfig()
+cfg.Recorder = prometheusRecorder
+cfg.PathFunc = func(r *http.Request) string { return r.Pattern } // record the route, not the raw path
+handler := httputil.Metrics(cfg)(mux)
+```
+
+`Recorder` is required; without it the constructor logs `metrics.nil_recorder` and serves requests without recording.
+
 ### ETag / Conditional Requests
 
 ETag generation and `If-None-Match` handling via the [go-etag](https://github.com/larsartmann/go-etag) module. The middleware buffers GET/HEAD response bodies, computes an FNV-64a hash, and returns 304 Not Modified when the client's `If-None-Match` matches.
@@ -869,79 +896,124 @@ Call `RegisterErrorClassifications()` at startup to enable classification of std
 
 Conditional-request outcomes have upstream classification guidance in [go-error-family](https://github.com/larsartmann/go-error-family) (README, "Conditional Requests"): 428 Precondition Required is a `Rejection` (an omitted precondition is incomplete input), 412 Precondition Failed is a `Conflict` via `NewConflict(...).WithHTTPStatus(412)` (a state clash — refresh and reapply), and 304 Not Modified is a success-path response, not an error — which is how the ETag middleware above produces it.
 
+### What's new since your pin
+
+The [CHANGELOG](CHANGELOG.md) has every entry. What matters when you upgrade an older pin:
+
+| Since      | What you get                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1.7.0     | `NewServerListener` to serve a listener you bound yourself; `Shutdown` before `Start` is a no-op; no filesystem `replace` in the published `go.mod`                 |
+| v1.8.0     | The `apidiff` gate that freezes the v1 API; `Nonce` logs a double-CSP writer                                                                                        |
+| v1.9.0     | `http.Pusher` delegation through the writer wrappers; `KeyedRateLimiterConfig.Now` clock seam; CSRF treats `QUERY` as safe; Compression keeps Content-Type sniffing |
+| endpoints  | The `endpoints` sub-module (`v0.1.0`, 2026-11-06): route registration plus a `GET /endpoints` listing                                                               |
+| Unreleased | CI toolchain pins at go1.27.4 (GO-2026-6859, relevant to `MaxBodySize`); the `endpoints` listing honors every `Accept` header line                                  |
+
+Removed earlier: `TokenBucketLimiter` and `RateLimit()` left in v1.1.0 (see the [migration guide](docs/migrating-to-keyed-rate-limiter.md)); the `ETag()` adapter left in v1.1.0, use `etag.New` from go-etag. The [v1 migration guide](docs/migrating-to-v1.2.md) covers the move to v1.
+
+Further reading: [benchmarks](docs/benchmarks.md), [the v1 stability contract](docs/v1-stability.md), [composing middleware bundles](docs/integrations/compose-bundles.md), and the guides for [x/text language matching](docs/integrations/x-text.md) and [go-i18n](docs/integrations/go-i18n.md).
+
 ## API
 
-| Function                          | Signature                                                                              | Purpose                                                                       |
-| --------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `CORS`                            | `func(CORSConfig) func(http.Handler) http.Handler`                                     | CORS middleware factory                                                       |
-| `DefaultCORSConfig`               | `func() CORSConfig`                                                                    | Permissive dev config (allows all origins)                                    |
-| `ClientIP`                        | `func(*http.Request) string`                                                           | Extract client IP from proxied request                                        |
-| `ClientIPMiddleware`              | `func(http.Handler) http.Handler`                                                      | Store client IP in request context                                            |
-| `ClientIPFromContext`             | `func(context.Context) string`                                                         | Retrieve stored client IP                                                     |
-| `WithClientIP`                    | `func(context.Context, string) context.Context`                                        | Store client IP in context                                                    |
-| `NewResponseRecorder`             | `func(http.ResponseWriter) *ResponseRecorder`                                          | Wrap writer to capture status                                                 |
-| `Chain`                           | `func(http.Handler, ...func(http.Handler) http.Handler) http.Handler`                  | Compose middleware                                                            |
-| `Compose`                         | `func(...Middleware) Middleware`                                                       | Reusable middleware bundle (first = outermost)                                |
-| `SecurityHeaders`                 | `func(SecurityHeadersConfig) func(http.Handler) http.Handler`                          | Security response headers                                                     |
-| `DefaultSecurityHeadersConfig`    | `func() SecurityHeadersConfig`                                                         | Sensible security defaults                                                    |
-| `RequestID`                       | `func(RequestIDConfig) func(http.Handler) http.Handler`                                | Request ID propagation/generation                                             |
-| `DefaultRequestIDConfig`          | `func() RequestIDConfig`                                                               | Default X-Request-ID config                                                   |
-| `RequestIDFromContext`            | `func(context.Context) string`                                                         | Retrieve stored request ID                                                    |
-| `Recovery`                        | `func(*slog.Logger) func(http.Handler) http.Handler`                                   | Panic recovery                                                                |
-| `RecoveryWithConfig`              | `func(RecoveryConfig) Middleware`                                                      | Panic recovery with an `OnPanic` observability hook                           |
-| `Timeout`                         | `func(time.Duration) func(http.Handler) http.Handler`                                  | Request deadline enforcement                                                  |
-| `Logging`                         | `func(*slog.Logger) func(http.Handler) http.Handler`                                   | Structured request logging                                                    |
-| `LoggingFromContext`              | `func(*slog.Logger, func(context.Context) *slog.Logger) Middleware`                    | Request logging with the logger resolved per request from context             |
-| `MaxBodySize`                     | `func(int64) func(http.Handler) http.Handler`                                          | Request body size limit                                                       |
-| `Compression`                     | `func(CompressionConfig) func(http.Handler) http.Handler`                              | Negotiated response compression                                               |
-| `DefaultCompressionConfig`        | `func() CompressionConfig`                                                             | gzip/deflate defaults                                                         |
-| `DefaultWriterFactories`          | `func() map[string]WriterFactory`                                                      | Built-in gzip/deflate/identity factories                                      |
-| `DefaultWriterFactoriesForLevel`  | `func(int) map[string]WriterFactory`                                                   | Built-in factories at a given compression level                               |
-| `GzipWriterFactory`               | `func(int) WriterFactory`                                                              | Stdlib gzip factory at a given level                                          |
-| `DeflateWriterFactory`            | `func(int) WriterFactory`                                                              | Stdlib flate/raw-deflate factory                                              |
-| `DefaultIncompressibleTypes`      | `func() []string`                                                                      | Default content-type deny-list for compression                                |
-| `Decompression`                   | `func(DecompressionConfig) func(http.Handler) http.Handler`                            | Request body decompression + bomb protection                                  |
-| `DefaultDecompressionConfig`      | `func() DecompressionConfig`                                                           | gzip/deflate defaults                                                         |
-| `KeyedRateLimiterMiddleware`      | `func(KeyedRateLimiterConfig) func(http.Handler) http.Handler`                         | Per-key rate limiting with eviction                                           |
-| `Language`                        | `func(LanguageConfig) func(http.Handler) http.Handler`                                 | Content-language negotiation (Content-Language + Vary stamping)               |
-| `NewKeyedRateLimiter`             | `func(KeyedRateLimiterConfig) *KeyedRateLimiter`                                       | Rate limiter with monitoring API                                              |
-| `DefaultKeyedRateLimiterConfig`   | `func() KeyedRateLimiterConfig`                                                        | Default per-key rate limit config                                             |
-| `KeyExtractorFromTrustedClientIP` | `func([]string) (KeyExtractor, error)`                                                 | Client-IP keying gated by trusted-proxy CIDRs                                 |
-| `ParseTrustedProxies`             | `func([]string) (TrustedProxySet, error)`                                              | Parsed, immutable trusted-proxy set (`.ClientIP`/`.Contains`/`.KeyExtractor`) |
-| `CSRFMiddleware`                  | `func(CSRFConfig) func(http.Handler) http.Handler`                                     | CSRF protection middleware                                                    |
-| `CSRFResponseHeaderMiddleware`    | `func(http.Handler) http.Handler`                                                      | Auto-set CSRF token in response header                                        |
-| `Nonce`                           | `func(NonceConfig) func(http.Handler) http.Handler`                                    | Per-request CSP nonce (context + optional CSP header)                         |
-| `DefaultNonceConfig`              | `func() NonceConfig`                                                                   | Default CSP nonce config (20 bytes)                                           |
-| `NonceAttr`                       | `func(*http.Request) string`                                                           | Ready-to-use `nonce="..."` HTML attribute                                     |
-| `ValidateCSRF`                    | `func(*http.Request, CSRFConfig) (bool, *httptest.ResponseRecorder)`                   | Standalone CSRF validation                                                    |
-| `ServerTimingMiddleware`          | `func() func(http.Handler) http.Handler`                                               | W3C Server-Timing middleware (`server_timing` module)                         |
-| `ServerTimingMiddlewareWhen`      | `func(func(*http.Request) bool) func(http.Handler) http.Handler`                       | Conditional Server-Timing (`server_timing` module)                            |
-| `endpoints.NewRegistry`           | `func() *endpoints.Registry`                                                           | Route registry for the `/endpoints` listing (`endpoints` module)              |
-| `endpoints.Registry.Handle`       | `func(*http.ServeMux, string, http.Handler, string) error`                             | Mount a handler on the mux AND record its route                               |
-| `endpoints.Registry.HandleFunc`   | `func(*http.ServeMux, string, func(http.ResponseWriter, *http.Request), string) error` | `Handle` for a bare handler function                                          |
-| `endpoints.Registry.Routes`       | `func() []endpoints.Route`                                                             | Registered routes, sorted defensive copy                                      |
-| `endpoints.Registry.Handler`      | `func() http.Handler`                                                                  | The content-negotiated listing handler (GET/HEAD, 405 otherwise)              |
-| `endpoints.Register`              | `func(*http.ServeMux, *endpoints.Registry) error`                                      | Mount the listing at `DefaultPattern` (`GET /endpoints`)                      |
-| `endpoints.Route`                 | `struct { Method, Pattern, Summary string }`                                           | One recorded route                                                            |
-| `endpoints.Response`              | `struct { Endpoints []endpoints.Route }`                                               | Listing payload rendered as JSON or HTML                                      |
-| `endpoints.DefaultPattern`        | `const "GET /endpoints"`                                                               | Pattern `Register` mounts by default                                          |
-| `ParseUintQuery`                  | `func(*http.Request, string) uint`                                                     | Parse uint from query param                                                   |
-| `Metrics`                         | `func(MetricsConfig) func(http.Handler) http.Handler`                                  | Request metrics recording                                                     |
-| `DefaultMetricsConfig`            | `func() MetricsConfig`                                                                 | Default metrics config                                                        |
-| `NewMiddlewareStack`              | `func() *MiddlewareStack`                                                              | Named middleware stack builder                                                |
-| `MiddlewareStack.Middleware()`    | `func() Middleware`                                                                    | Nest the whole stack as one middleware                                        |
-| `MiddlewareFunc.Then`             | `func(http.Handler) http.Handler`                                                      | Value-level chaining; nil wires a 500-stub handler                            |
-| `DetectCapabilities`              | `func(http.ResponseWriter) Capabilities`                                               | Report Hijacker/Flusher/Pusher support                                        |
-| `RegisterErrorClassifications`    | `func()`                                                                               | Register stdlib error sentinels + templates                                   |
-| `NewServer`                       | `func(ServerConfig, http.Handler) (*Server, error)`                                    | Configurable HTTP server with timeouts                                        |
-| `NewServerListener`               | `func(net.Listener, ServerConfig, http.Handler) (*Server, error)`                      | Serve on a caller-bound listener (wrappers own the bind)                      |
-| `Server.ListenerAddr()`           | `func() (net.Addr, bool)`                                                              | Resolved listener address (`:0` → real port); false when not listening        |
-| `DefaultServerConfig`             | `func() ServerConfig`                                                                  | Sensible server timeout defaults                                              |
-| `RegisterHealth`                  | `func(*http.ServeMux)`                                                                 | Register /health + /live + /ready                                             |
-| `HealthHandler`                   | `func() http.HandlerFunc`                                                              | Simple `{"status":"up"}` handler                                              |
-| `LiveHandler`                     | `func() http.HandlerFunc`                                                              | Kubernetes liveness probe handler                                             |
-| `ReadyHandler`                    | `func() http.HandlerFunc`                                                              | Kubernetes readiness probe handler                                            |
-| `ReadyHandlerWithProbe`           | `func(func() bool) http.HandlerFunc`                                                   | Readiness with dependency probe (200/503)                                     |
+| Function                            | Signature                                                                              | Purpose                                                                       | Guide                                               |
+| ----------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------- |
+| CORS                                | `func(CORSConfig) func(http.Handler) http.Handler`                                     | CORS middleware factory                                                       | [CORS](#cors-middleware)                            |
+| DefaultCORSConfig                   | `func() CORSConfig`                                                                    | Permissive dev config (allows all origins)                                    | [CORS](#cors-middleware)                            |
+| ClientIP                            | `func(*http.Request) string`                                                           | Extract client IP from proxied request                                        | [Reverse proxy](docs/integrations/reverse-proxy.md) |
+| ClientIPMiddleware                  | `func(http.Handler) http.Handler`                                                      | Store client IP in request context                                            | [Reverse proxy](docs/integrations/reverse-proxy.md) |
+| ClientIPFromContext                 | `func(context.Context) string`                                                         | Retrieve stored client IP                                                     | [Reverse proxy](docs/integrations/reverse-proxy.md) |
+| WithClientIP                        | `func(context.Context, string) context.Context`                                        | Store client IP in context                                                    | [Reverse proxy](docs/integrations/reverse-proxy.md) |
+| NewResponseRecorder                 | `func(http.ResponseWriter) *ResponseRecorder`                                          | Wrap writer to capture status                                                 | [Recording](#response-recording)                    |
+| Chain                               | `func(http.Handler, ...func(http.Handler) http.Handler) http.Handler`                  | Compose middleware                                                            | [Chaining](#middleware-chaining)                    |
+| Compose                             | `func(...Middleware) Middleware`                                                       | Reusable middleware bundle (first = outermost)                                | [Chaining](#middleware-chaining)                    |
+| SecurityHeaders                     | `func(SecurityHeadersConfig) func(http.Handler) http.Handler`                          | Security response headers                                                     | [Security headers](#security-headers)               |
+| DefaultSecurityHeadersConfig        | `func() SecurityHeadersConfig`                                                         | Sensible security defaults                                                    | [Security headers](#security-headers)               |
+| RequestID                           | `func(RequestIDConfig) func(http.Handler) http.Handler`                                | Request ID propagation/generation                                             |                                                     |
+| DefaultRequestIDConfig              | `func() RequestIDConfig`                                                               | Default X-Request-ID config                                                   |                                                     |
+| RequestIDFromContext                | `func(context.Context) string`                                                         | Retrieve stored request ID                                                    |                                                     |
+| Recovery                            | `func(*slog.Logger) func(http.Handler) http.Handler`                                   | Panic recovery                                                                | [Recovery](#panic-recovery)                         |
+| RecoveryWithConfig                  | `func(RecoveryConfig) Middleware`                                                      | Panic recovery with an `OnPanic` observability hook                           | [Recovery](#panic-recovery)                         |
+| Timeout                             | `func(time.Duration) func(http.Handler) http.Handler`                                  | Request deadline enforcement                                                  | [Timeout](#request-timeout)                         |
+| Logging                             | `func(*slog.Logger) func(http.Handler) http.Handler`                                   | Structured request logging                                                    | [Logging](#structured-logging)                      |
+| LoggingFromContext                  | `func(*slog.Logger, func(context.Context) *slog.Logger) Middleware`                    | Request logging with the logger resolved per request from context             | [Logging](#structured-logging)                      |
+| MaxBodySize                         | `func(int64) func(http.Handler) http.Handler`                                          | Request body size limit                                                       | [Body size limit](#request-body-size-limit)         |
+| `MaxBodySizeMiddleware`             | `func(MaxBodySizeConfig) Middleware`                                                   | Body size limit from a validated config                                       | [Body size limit](#request-body-size-limit)         |
+| `DefaultMaxBodySizeConfig`          | `func() MaxBodySizeConfig`                                                             | 1 MiB limit                                                                   | [Body size limit](#request-body-size-limit)         |
+| Compression                         | `func(CompressionConfig) func(http.Handler) http.Handler`                              | Negotiated response compression                                               | [Compression](#response-compression)                |
+| DefaultCompressionConfig            | `func() CompressionConfig`                                                             | gzip/deflate defaults                                                         | [Compression](#response-compression)                |
+| DefaultWriterFactories              | `func() map[string]WriterFactory`                                                      | Built-in gzip/deflate/identity factories                                      | [Compression](#response-compression)                |
+| DefaultWriterFactoriesForLevel      | `func(int) map[string]WriterFactory`                                                   | Built-in factories at a given compression level                               | [Compression](#response-compression)                |
+| GzipWriterFactory                   | `func(int) WriterFactory`                                                              | Stdlib gzip factory at a given level                                          | [Compression](#response-compression)                |
+| DeflateWriterFactory                | `func(int) WriterFactory`                                                              | Stdlib flate/raw-deflate factory                                              | [Compression](#response-compression)                |
+| DefaultIncompressibleTypes          | `func() []string`                                                                      | Default content-type deny-list for compression                                | [Compression](#response-compression)                |
+| Decompression                       | `func(DecompressionConfig) func(http.Handler) http.Handler`                            | Request body decompression + bomb protection                                  | [Decompression](#request-body-decompression)        |
+| DefaultDecompressionConfig          | `func() DecompressionConfig`                                                           | gzip/deflate defaults                                                         | [Decompression](#request-body-decompression)        |
+| KeyedRateLimiterMiddleware          | `func(KeyedRateLimiterConfig) func(http.Handler) http.Handler`                         | Per-key rate limiting with eviction                                           | [Rate limiting](#rate-limiting)                     |
+| Language                            | `func(LanguageConfig) func(http.Handler) http.Handler`                                 | Content-language negotiation (Content-Language + Vary stamping)               | [Language](#content-language-negotiation)           |
+| `DefaultLanguageConfig`             | `func() LanguageConfig`                                                                | Default language config (Accept-Language only)                                | [Language](#content-language-negotiation)           |
+| `LanguageExtractorFromAcceptHeader` | `func() LanguageExtractor`                                                             | Extract candidate tags from `Accept-Language`                                 | [Language](#content-language-negotiation)           |
+| `LanguageExtractorFromCookie`       | `func(name string) LanguageExtractor`                                                  | Extract the tag from a cookie                                                 | [Language](#content-language-negotiation)           |
+| `LanguageExtractorFromQuery`        | `func(param string) LanguageExtractor`                                                 | Extract the tag from a query parameter                                        | [Language](#content-language-negotiation)           |
+| `LanguageExtractorFromPathPrefix`   | `func(prefixes map[string]string) LanguageExtractor`                                   | Extract the tag from a path prefix map                                        | [Language](#content-language-negotiation)           |
+| `LanguageFromRequest`               | `func(*http.Request) string`                                                           | Negotiated tag for the request                                                | [Language](#content-language-negotiation)           |
+| `LanguageFromContext`               | `func(context.Context) string`                                                         | Negotiated tag stored in the context                                          | [Language](#content-language-negotiation)           |
+| `WithLanguage`                      | `func(context.Context, string) context.Context`                                        | Store a negotiated tag in a context                                           | [Language](#content-language-negotiation)           |
+| NewKeyedRateLimiter                 | `func(KeyedRateLimiterConfig) *KeyedRateLimiter`                                       | Rate limiter with monitoring API                                              | [Rate limiting](#rate-limiting)                     |
+| DefaultKeyedRateLimiterConfig       | `func() KeyedRateLimiterConfig`                                                        | Default per-key rate limit config                                             | [Rate limiting](#rate-limiting)                     |
+| KeyExtractorFromTrustedClientIP     | `func([]string) (KeyExtractor, error)`                                                 | Client-IP keying gated by trusted-proxy CIDRs                                 | [Reverse proxy](docs/integrations/reverse-proxy.md) |
+| `KeyExtractorFromRemoteAddr`        | `func() KeyExtractor`                                                                  | Rate-limit key from `RemoteAddr`, ignoring proxy headers                      | [Reverse proxy](docs/integrations/reverse-proxy.md) |
+| ParseTrustedProxies                 | `func([]string) (TrustedProxySet, error)`                                              | Parsed, immutable trusted-proxy set (`.ClientIP`/`.Contains`/`.KeyExtractor`) | [Reverse proxy](docs/integrations/reverse-proxy.md) |
+| CSRFMiddleware                      | `func(CSRFConfig) func(http.Handler) http.Handler`                                     | CSRF protection middleware                                                    | [CSRF](#csrf-protection)                            |
+| CSRFResponseHeaderMiddleware        | `func(http.Handler) http.Handler`                                                      | Auto-set CSRF token in response header                                        | [CSRF](#csrf-protection)                            |
+| `CSRFTestToken`                     | `func(func(http.Handler) http.Handler) (string, *http.Cookie)`                         | Token and cookie a test can present to the CSRF middleware                    | [CSRF](#csrf-protection)                            |
+| `CSRFTokenFromRequest`              | `func(*http.Request) string`                                                           | Token from the request header or cookie                                       | [CSRF](#csrf-protection)                            |
+| `CSRFTokenFromContext`              | `func(context.Context) string`                                                         | Token stored in the request context                                           | [CSRF](#csrf-protection)                            |
+| `WithCSRFToken`                     | `func(context.Context, string) context.Context`                                        | Store a CSRF token in a context                                               | [CSRF](#csrf-protection)                            |
+| `TranslateCSRFHeaders`              | `func(*http.Request, CSRFConfig)`                                                      | Map HTMX-style CSRF headers to the configured header name                     | [CSRF](#csrf-protection)                            |
+| `ConfigureNosurfHandler`            | `func(*nosurf.CSRFHandler, CSRFConfig)`                                                | Verbatim low-level nosurf configuration                                       | [CSRF](#csrf-protection)                            |
+| `ForbiddenHandler`                  | `func(http.ResponseWriter, *http.Request, error)`                                      | Default 403 failure handler for rejected CSRF requests                        | [CSRF](#csrf-protection)                            |
+| Nonce                               | `func(NonceConfig) func(http.Handler) http.Handler`                                    | Per-request CSP nonce (context + optional CSP header)                         | [CSP nonce](#csp-nonce)                             |
+| DefaultNonceConfig                  | `func() NonceConfig`                                                                   | Default CSP nonce config (20 bytes)                                           | [CSP nonce](#csp-nonce)                             |
+| NonceAttr                           | `func(*http.Request) string`                                                           | Ready-to-use `nonce="..."` HTML attribute                                     | [CSP nonce](#csp-nonce)                             |
+| `NonceFromContext`                  | `func(context.Context) string`                                                         | CSP nonce stored in the context                                               | [CSP nonce](#csp-nonce)                             |
+| ValidateCSRF                        | `func(*http.Request, CSRFConfig) (bool, *httptest.ResponseRecorder)`                   | Standalone CSRF validation                                                    | [CSRF](#csrf-protection)                            |
+| ServerTimingMiddleware              | `func() func(http.Handler) http.Handler`                                               | W3C Server-Timing middleware (`server_timing` module)                         | [Server](#http-server)                              |
+| ServerTimingMiddlewareWhen          | `func(func(*http.Request) bool) func(http.Handler) http.Handler`                       | Conditional Server-Timing (`server_timing` module)                            | [Server](#http-server)                              |
+| endpoints.NewRegistry               | `func() *endpoints.Registry`                                                           | Route registry for the `/endpoints` listing (`endpoints` module)              | [Endpoints](#endpoints-listing)                     |
+| endpoints.Registry.Handle           | `func(*http.ServeMux, string, http.Handler, string) error`                             | Mount a handler on the mux AND record its route                               | [Endpoints](#endpoints-listing)                     |
+| endpoints.Registry.HandleFunc       | `func(*http.ServeMux, string, func(http.ResponseWriter, *http.Request), string) error` | `Handle` for a bare handler function                                          | [Endpoints](#endpoints-listing)                     |
+| endpoints.Registry.Routes           | `func() []endpoints.Route`                                                             | Registered routes, sorted defensive copy                                      | [Endpoints](#endpoints-listing)                     |
+| endpoints.Registry.Handler          | `func() http.Handler`                                                                  | The content-negotiated listing handler (GET/HEAD, 405 otherwise)              | [Endpoints](#endpoints-listing)                     |
+| endpoints.Register                  | `func(*http.ServeMux, *endpoints.Registry) error`                                      | Mount the listing at `DefaultPattern` (`GET /endpoints`)                      | [Endpoints](#endpoints-listing)                     |
+| endpoints.Route                     | `struct { Method, Pattern, Summary string }`                                           | One recorded route                                                            | [Endpoints](#endpoints-listing)                     |
+| endpoints.Response                  | `struct { Endpoints []endpoints.Route }`                                               | Listing payload rendered as JSON or HTML                                      | [Endpoints](#endpoints-listing)                     |
+| endpoints.DefaultPattern            | `const "GET /endpoints"`                                                               | Pattern `Register` mounts by default                                          | [Endpoints](#endpoints-listing)                     |
+| ParseUintQuery                      | `func(*http.Request, string) uint`                                                     | Parse uint from query param                                                   | —                                                   |
+| Metrics                             | `func(MetricsConfig) func(http.Handler) http.Handler`                                  | Request metrics recording                                                     | [Metrics](#request-metrics)                         |
+| DefaultMetricsConfig                | `func() MetricsConfig`                                                                 | Default metrics config                                                        | [Metrics](#request-metrics)                         |
+| NewMiddlewareStack                  | `func() *MiddlewareStack`                                                              | Named middleware stack builder                                                | [Chaining](#middleware-chaining)                    |
+| MiddlewareStack.Middleware()        | `func() Middleware`                                                                    | Nest the whole stack as one middleware                                        | [Chaining](#middleware-chaining)                    |
+| `MiddlewareStack.Add`               | `func(string, Middleware) error`                                                       | Append a named middleware; rejects duplicates and empty names                 | [Chaining](#middleware-chaining)                    |
+| `MiddlewareStack.Names`             | `func() []string`                                                                      | Middleware names in order                                                     | [Chaining](#middleware-chaining)                    |
+| `MiddlewareStack.Validate`          | `func() error`                                                                         | Ordering check: Recovery first when present                                   | [Chaining](#middleware-chaining)                    |
+| `MiddlewareStack.Build`             | `func(http.Handler) http.Handler`                                                      | Apply the stack to a handler, outermost first                                 | [Chaining](#middleware-chaining)                    |
+| MiddlewareFunc.Then                 | `func(http.Handler) http.Handler`                                                      | Value-level chaining; nil wires a 500-stub handler                            | [Chaining](#middleware-chaining)                    |
+| DetectCapabilities                  | `func(http.ResponseWriter) Capabilities`                                               | Report Hijacker/Flusher/Pusher support                                        | [Recording](#response-recording)                    |
+| RegisterErrorClassifications        | `func()`                                                                               | Register stdlib error sentinels + templates                                   | [Errors](#handling-errors-from-httputil)            |
+| `CodeOf`                            | `func(error) (Code, bool)`                                                             | Error code of a classified error                                              | [Errors](#handling-errors-from-httputil)            |
+| `DomainOf`                          | `func(error) (Domain, bool)`                                                           | Component domain of a classified error                                        | [Errors](#handling-errors-from-httputil)            |
+| `InDomain`                          | `func(error, Domain) bool`                                                             | Report whether an error belongs to a component                                | [Errors](#handling-errors-from-httputil)            |
+| NewServer                           | `func(ServerConfig, http.Handler) (*Server, error)`                                    | Configurable HTTP server with timeouts                                        | [Server](#http-server)                              |
+| NewServerListener                   | `func(net.Listener, ServerConfig, http.Handler) (*Server, error)`                      | Serve on a caller-bound listener (wrappers own the bind)                      | [Server](#http-server)                              |
+| Server.ListenerAddr()               | `func() (net.Addr, bool)`                                                              | Resolved listener address (`:0` → real port); false when not listening        | [Server](#http-server)                              |
+| DefaultServerConfig                 | `func() ServerConfig`                                                                  | Sensible server timeout defaults                                              | [Server](#http-server)                              |
+| RegisterHealth                      | `func(*http.ServeMux)`                                                                 | Register `/health`, `/health/live`, `/health/ready`                           | [Health](#health-checks)                            |
+| HealthHandler                       | `func() http.HandlerFunc`                                                              | Simple `{"status":"up"}` handler                                              | [Health](#health-checks)                            |
+| LiveHandler                         | `func() http.HandlerFunc`                                                              | Kubernetes liveness probe handler                                             | [Health](#health-checks)                            |
+| ReadyHandler                        | `func() http.HandlerFunc`                                                              | Kubernetes readiness probe handler                                            | [Health](#health-checks)                            |
+| ReadyHandlerWithProbe               | `func(func() bool) http.HandlerFunc`                                                   | Readiness with dependency probe (200/503)                                     | [Health](#health-checks)                            |
+| `httpspec.Run`                      | `func(*testing.T, http.Handler, ...Option)`                                            | Run the standard HTTP behavior specs as parallel subtests                     | [Spec suite](#behavioral-spec-suite)                |
+| `httpspec.RunSerial`                | `func(*testing.T, http.Handler, ...Option)`                                            | Same specs, run serially                                                      | [Spec suite](#behavioral-spec-suite)                |
+| `httpspec.RunTracing`               | `func(*testing.T, func(http.Handler) http.Handler)`                                    | Prove a middleware propagates trace context                                   | [Spec suite](#behavioral-spec-suite)                |
 
 ### `CORSConfig` fields
 
