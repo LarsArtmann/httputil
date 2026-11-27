@@ -59,9 +59,10 @@ To check a handler against standard HTTP behavior, wrap it in `httpspec.Run(t, h
 
 #### Loopback tool, daemon or internal job
 
-Use when: ONLY callers are this process or localhost. Nothing is browser-facing, so there is no CORS, CSRF or nonce.
+Use when: the only callers are this process or localhost. Nothing is browser-facing, so there is no CORS, CSRF or nonce.
 
 <!-- mirrors: Example_recipes_loopbackTool -->
+
 ```go
 var logs bytes.Buffer
 logger := slog.New(slog.NewTextHandler(&logs, nil))
@@ -97,17 +98,14 @@ handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 
 fmt.Println("status:", rec.Code)
 fmt.Println("request_id_logged:", strings.Contains(logs.String(), "request_id="))
-
-// Output:
-// status: 200
-// request_id_logged: true
 ```
 
 #### Server-rendered or HTMX application
 
-Use when: The loopback core plus everything a browser sends: cross-origin policy, CSP nonce, rate limit, body decompression and cap, CSRF, compression.
+Use when: the loopback core plus everything a browser sends: cross-origin policy, CSP nonce, rate limit, body decompression and cap, CSRF, compression.
 
 <!-- mirrors: Example_recipes_browserApp -->
+
 ```go
 var logs bytes.Buffer
 logger := slog.New(slog.NewTextHandler(&logs, nil))
@@ -170,18 +168,14 @@ handler.ServeHTTP(rec, req)
 fmt.Println("status:", rec.Code)
 fmt.Println("allow_origin:", rec.Header().Get("Access-Control-Allow-Origin"))
 fmt.Println("request_id_logged:", strings.Contains(logs.String(), "request_id="))
-
-// Output:
-// status: 200
-// allow_origin: https://app.example.com
-// request_id_logged: true
 ```
 
 #### JSON API called cross-origin by browsers
 
-Use when: No HTML, so no nonce and no cookie-based CSRF; clients are keyed by the IP behind the trusted proxy.
+Use when: no HTML, so no nonce and no cookie-based CSRF; clients are keyed by the IP behind the trusted proxy.
 
 <!-- mirrors: Example_recipes_jsonApi -->
+
 ```go
 var logs bytes.Buffer
 logger := slog.New(slog.NewTextHandler(&logs, nil))
@@ -236,18 +230,14 @@ handler.ServeHTTP(rec, req)
 fmt.Println("status:", rec.Code)
 fmt.Println("hsts:", rec.Header().Get("Strict-Transport-Security"))
 fmt.Println("request_id_logged:", strings.Contains(logs.String(), "request_id="))
-
-// Output:
-// status: 200
-// hsts: max-age=31536000; includeSubDomains
-// request_id_logged: true
 ```
 
 #### Server-sent events and other long-lived responses
 
-Use when: No `Timeout` (a deadline would end the stream), `WriteTimeout` zero, `text/event-stream` kept out of compression.
+Use when: no `Timeout` (a deadline would end the stream), `WriteTimeout` zero, `text/event-stream` kept out of compression.
 
 <!-- mirrors: Example_recipes_streaming -->
+
 ```go
 var logs bytes.Buffer
 logger := slog.New(slog.NewTextHandler(&logs, nil))
@@ -301,12 +291,6 @@ fmt.Println("write_timeout:", server.WriteTimeout)
 fmt.Println("content_type:", rec.Header().Get("Content-Type"))
 fmt.Println("body:", strings.ReplaceAll(strings.TrimSpace(rec.Body.String()), "\n", " | "))
 fmt.Println("request_id_logged:", strings.Contains(logs.String(), "request_id="))
-
-// Output:
-// write_timeout: 0s
-// content_type: text/event-stream
-// body: data: first |  | data: second
-// request_id_logged: true
 ```
 
 ## Features
