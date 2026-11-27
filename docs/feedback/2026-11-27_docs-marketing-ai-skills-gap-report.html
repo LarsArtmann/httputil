@@ -1150,9 +1150,12 @@
             <p>
               There is no SSE section in the README. Reviewers concluded on their own that <code>Timeout</code> "kills
               the deliberately long-lived SSE stream", that "compressing SSE breaks flush semantics", and that the
-              recorder's Flush forwarding must be "verified against the known huma lesson". Several of those beliefs
-              are wrong (ChastityAPI and nsfw-classifier both run SSE through <code>Compression</code> using the
-              default incompressible list), and the wrong belief cost adoptions.
+              recorder's Flush forwarding must be "verified against the known huma lesson". Two of those beliefs
+              are wrong (the recorder and the compression writer forward <code>Flusher</code>; two consumers run
+              SSE through <code>Compression</code> after adding <code>text/event-stream</code> to
+              <code>IncompressibleTypes</code>), one is right by default (<code>DefaultIncompressibleTypes()</code>
+              does not list <code>text/event-stream</code>, so an event stream is compressed unless configured;
+              amendment 2026-11-27), and the README states none of it.
             </p>
             <p>
               go-compliance names a real trap, verified here: <code>DefaultServerConfig()</code> sets
@@ -1403,7 +1406,9 @@
             <div class="where">go-appkit, go-service-template, PapDashboard, quotaboard, index</div>
             <p>
               go-appkit calls itself "the fleet default" and composes httputil; httputil's README never mentions
-              go-appkit (verified: zero hits). <code>stack-selection</code> SKILL.md has zero mentions of httputil.
+              go-appkit (verified: zero hits). <code>stack-selection</code> reaches the library only through its
+              capability map, whose row carries no owning skill and lists "Already inside go-appkit" as the skip
+              reason (amendment 2026-11-27).
               New projects are routed to the template, which reaches the library only through the preset, and the
               preset exposes no middleware passthrough (go-service-template: "a preset consumer cannot add rate
               limiting, CSRF, or compression ... without abandoning the preset").
@@ -1525,8 +1530,10 @@
                 form that misuse filing 003 rates High severity (non-Secure cookies).
               </li>
               <li>
-                <code>stack-selection/SKILL.md</code> has zero mentions of httputil: the skill that chooses the
-                foundation for every new service does not know the library exists.
+                <code>stack-selection/SKILL.md</code> has zero mentions of httputil; its
+                <code>references/capability-map.md</code> lists the library with no owning skill, a CORS-and-client-IP-first
+                description, and "Already inside go-appkit" as the skip reason (amendment 2026-11-27): the routing
+                works, the framing and the owning-skill link do not.
               </li>
               <li>
                 The repo's <code>AGENTS.md</code> is 73.5 KB and contributor-oriented (lint rules, erraudit ledgers,
@@ -1680,7 +1687,7 @@
               </tr>
               <tr>
                 <td>go-aichat, dnsblockd, journal: compression is unsafe or N/A for SSE.</td>
-                <td><code>text/event-stream</code> is in the default incompressible list, per the DOMAIN_LANGUAGE and ChastityAPI's verified usage.</td>
+                <td><code>text/event-stream</code> is NOT in <code>DefaultIncompressibleTypes()</code> (verified in <code>compress_content_type.go</code>; amendment 2026-11-27): an event stream is compressed by default and still works because the writer forwards <code>Flusher</code>. ChastityAPI and nsfw-classifier add it to <code>IncompressibleTypes</code> themselves.</td>
                 <td>No streaming section.</td>
               </tr>
               <tr>
@@ -1892,6 +1899,31 @@
               <tr><td>wise-transaction-visualization</td><td>11-22</td><td>Declined, structural</td><td>n/a</td><td>none / v1.9.0</td><td>No HTTP surface; future default foundation</td></tr>
             </tbody>
           </table>
+        </section>
+
+        <section id="amendments">
+          <h2><span class="num">&ast;</span>Amendments</h2>
+          <p>
+            <strong>2026-11-27</strong> (same day, before first push; found while verifying claims for the execution
+            plan):
+          </p>
+          <ul>
+            <li>
+              D2 and section 08, row 2: <code>text/event-stream</code> is not in
+              <code>DefaultIncompressibleTypes()</code>. An event stream is compressed by default; two consumers add
+              the type to <code>IncompressibleTypes</code> themselves. The earlier text said the default list covered
+              it.
+            </li>
+            <li>
+              M5 and S3: <code>stack-selection</code> lists httputil in <code>references/capability-map.md</code> (no
+              owning skill, "Already inside go-appkit" as the skip reason). The earlier text said the skill does not
+              know the library exists; the real gaps are the missing owning-skill link and the framing of that row.
+            </li>
+          </ul>
+          <p>
+            Execution plan for every finding: <code>docs/planning/2026-11-27_HH-MM_&lt;slug&gt;.md</code> (path in the
+            commit that carries this amendment).
+          </p>
         </section>
 
         <footer class="footer">
