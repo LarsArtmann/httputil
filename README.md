@@ -517,6 +517,8 @@ Headers set by default: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DEN
 
 ### CSP Nonce
 
+With templ, pass the nonce as a raw string (`nonce={ nonce }`), not through `NonceAttr`, which returns a complete `nonce="..."` attribute for hand-built HTML. The [templ and HTMX guide](docs/integrations/templ-htmx.md) has the full setup.
+
 Generates a per-request cryptographic nonce for Content Security Policy, allowing specific inline `<script>` and `<style>` elements to execute while blocking all others — no `'unsafe-inline'` needed.
 
 ```go
@@ -781,6 +783,8 @@ mux.HandleFunc("GET /health/ready", httputil.ReadyHandlerWithProbe(db.Ping))
 These handlers are the zero-dependency floor. For real probes — critical/non-critical classification, background caching, shutdown-aware readiness, aggregate and federation — pair httputil with [go-health](https://github.com/larsartmann/go-health) behind the same middleware; see [Using httputil with go-health](docs/integrations/go-health.md).
 
 ### CSRF Protection
+
+For templ and HTMX, the [templ and HTMX guide](docs/integrations/templ-htmx.md) shows where the token goes.
 
 Behind a TLS-terminating proxy, name it in `TrustedProxies`; see the [reverse-proxy guide](docs/integrations/reverse-proxy.md).
 

@@ -101,38 +101,49 @@ allow, and its inline scripts would be blocked.
 `CSRFMiddleware` (nosurf) stores the token in a cookie and in the request
 context. Three helpers turn it into what the browser needs:
 
-| Helper                     | Returns                                                                 | Use it in                                       | Test                                                       |
-| -------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------- |
-| `CSRFTokenHXHeaders(r)`    | `hx-headers` attribute value carrying the token under `X-CSRF-Token`    | The `<body>` of every full-page response         | `TestCSRFTokenHXHeaders_WithToken`                         |
-| `CSRFTokenHTMLMeta(r)`     | A `<meta name="csrf-token">` tag                                        | The `<head>`, for scripts that read the meta tag | `TestCSRFTokenHTMLMeta_WithToken`                          |
-| `CSRFTokenFormField(r)`    | A hidden `<input>` with the token                                       | Plain HTML forms without JavaScript              | `TestCSRFTokenFormField_WithToken`                         |
-| `CSRFResponseHeaderMiddleware` | Sets `X-Csrf-Token` on the response                                 | Any response HTMX reads headers from             | `TestCSRFResponseHeaderMiddleware_SetsHeader`               |
+| Helper                         | Returns                                                              | Use it in                                        | Test                                          |
+| ------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------- |
+| `CSRFTokenHXHeaders(r)`        | `hx-headers` attribute value carrying the token under `X-CSRF-Token` | The `<body>` of every full-page response         | `TestCSRFTokenHXHeaders_WithToken`            |
+| `CSRFTokenHTMLMeta(r)`         | A `<meta name="csrf-token">` tag                                     | The `<head>`, for scripts that read the meta tag | `TestCSRFTokenHTMLMeta_WithToken`             |
+| `CSRFTokenFormField(r)`        | A hidden `<input>` with the token                                    | Plain HTML forms without JavaScript              | `TestCSRFTokenFormField_WithToken`            |
+| `CSRFResponseHeaderMiddleware` | Sets `X-Csrf-Token` on the response                                  | Any response HTMX reads headers from             | `TestCSRFResponseHeaderMiddleware_SetsHeader` |
 
 HTMX sends headers listed in `hx-headers` with every request it makes, so
 one attribute on the `<body>` covers all fragments. HTTP header names are
 case-insensitive; the attribute names the header `X-CSRF-Token` and Go
 canonicalizes it to `X-Csrf-Token`.
 
-In templ, write the helpers' output as pre-escaped HTML, because they
-return markup:
+The helpers return markup, not values: `CSRFTokenHXHeaders` returns a
+complete `hx-headers='...'` attribute, the other two return a tag. templ
+escapes and sanitizes whatever it writes, so they cannot go into a templ
+attribute. Two forms compile with templ v0.3.1123:
+
+**Pass the token, let templ write the attribute** (preferred; templ escapes
+the value):
 
 ```templ
-templ body(r *http.Request) {
-	<body hx-headers={ httputil.CSRFTokenHXHeaders(r) }>
-		@content
-	</body>
+templ layout(r *http.Request) {
+	<html>
+		<head>
+			@templ.Raw(httputil.CSRFTokenHTMLMeta(r))
+		</head>
+		<body hx-headers={ "{\"X-CSRF-Token\":\"" + httputil.CSRFTokenFromRequest(r) + "\"}" }>
+			@content
+		</body>
+	</html>
 }
 ```
 
-`CSRFTokenHXHeaders(r)` returns an attribute value, not a tag, so it goes
-straight into the attribute. The meta tag and the form field are HTML
-fragments; render them with `templ.Raw`:
+**Render the attribute helper through `templ.Raw`:**
 
 ```templ
-<head>
-	@templ.Raw(httputil.CSRFTokenHTMLMeta(r))
-</head>
+@templ.Raw("<body " + httputil.CSRFTokenHXHeaders(r) + ">")
+	@content
+@templ.Raw("</body>")
 ```
+
+Do not write `{ templ.Raw(httputil.CSRFTokenHXHeaders(r)) }` inside a
+templ tag: templ treats that as an attribute name and escapes it.
 
 A token helper returns an empty string when the request carries no token,
 so a page rendered outside the CSRF middleware renders without the
