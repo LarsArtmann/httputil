@@ -86,9 +86,11 @@ so a stream with large events is compressed by default. That works, because
 the compression writer forwards `Flush` and the gzip reader in the browser
 delivers each flushed block. Adding the content type is a choice, not a fix:
 it saves the CPU and keeps small and large events on the same wire format.
-**UNVERIFIED:** nginx buffers proxied responses by default, so a stream
-behind it may need `X-Accel-Buffering: no`. This was not executed here;
-check the nginx proxy-buffering documentation for your version.
+One proxy fact, from the primary documentation (nginx `ngx_http_proxy_module`,
+read 2026-11-27): `proxy_buffering` is `on` by default, and an
+`X-Accel-Buffering: no` response header turns it off for that response.
+Caddy's `reverse_proxy` flushes immediately when the response Content-Type
+is `text/event-stream` (Caddy docs, read 2026-11-27).
 
 ## Checklist
 

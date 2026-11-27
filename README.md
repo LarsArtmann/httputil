@@ -378,7 +378,7 @@ func handler(w http.ResponseWriter, r *http.Request) {
 
 Resolution order: `X-Forwarded-For` (first entry) → `X-Real-IP` → `RemoteAddr`.
 
-> **Security:** `ClientIP` trusts proxy headers without validation. Only use behind a reverse proxy that strips or overwrites these headers.
+> **Security:** `ClientIP` trusts proxy headers without validation. Only use behind a reverse proxy that strips or overwrites these headers. For rate-limit keys or security decisions, use `ParseTrustedProxies(cidrs).ClientIP(r)` instead. The [reverse-proxy guide](docs/integrations/reverse-proxy.md) walks through the trust chain.
 
 Context helpers are available for downstream access:
 
@@ -734,6 +734,8 @@ These handlers are the zero-dependency floor. For real probes — critical/non-c
 
 ### CSRF Protection
 
+Behind a TLS-terminating proxy, name it in `TrustedProxies`; see the [reverse-proxy guide](docs/integrations/reverse-proxy.md).
+
 Double-submit cookie CSRF protection via [justinas/nosurf](https://github.com/justinas/nosurf) with HTMX-aware helpers.
 
 ```go
@@ -817,6 +819,8 @@ if err := endpoints.Register(mux, routes); err != nil {
 Negotiation never 406s: an absent, unknown, or garbage `Accept` header serves JSON (json/v2); `text/html` or `text/*` serves the HTML table; `q=0` excludes a representation and ties go to JSON. Both representations carry `Vary: Accept` + `Cache-Control: no-store`; methods other than GET/HEAD get `405` with `Allow`. The HTML is CSP-clean (no inline styles or scripts; every field escaped), so it composes with `SecurityHeaders` and `Nonce`. A route listing documents the attack surface — mount it deliberately if the service is internet-facing.
 
 ### Rate Limiting
+
+Behind a reverse proxy, read the [reverse-proxy guide](docs/integrations/reverse-proxy.md) first: the default key extractor trusts spoofable headers.
 
 Token-bucket rate limiting per client key with O(log n) min-heap eviction and monitoring.
 
