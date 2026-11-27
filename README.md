@@ -976,6 +976,7 @@ handler := httputil.Chain(
 | `CSRF`       | `csrf.max_age_negative`                     | Rejection      | No        | CSRFConfig.MaxAge is negative                                                                                 |
 | `CSRF`       | `csrf.trusted_origin_invalid`               | Rejection      | No        | TrustedOrigins entry is not a usable scheme://host origin                                                     |
 | `CORS`       | `cors.methods_empty`                        | Rejection      | No        | CORSConfig.AllowedMethods is empty                                                                            |
+| `CORS`       | `cors.credentials_with_wildcard_origin`     | Rejection      | No        | AllowCredentials=true with a "*" entry in AllowedOrigins                                                      |
 | `Language`   | `language.*`                                | Rejection      | No        | LanguageConfig invalid (empty tags, invalid tag charset, unsupported default, nil extractor)                  |
 | `Compress`   | `compression.incompressible_prefix_invalid` | Rejection      | No        | IncompressibleTypes entry is empty or lacks a slash                                                           |
 | `Compress`   | `compression.absent_encoding_invalid`       | Rejection      | No        | AbsentEncoding is not a known AbsentEncodingPolicy constant                                                   |
