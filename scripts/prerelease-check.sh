@@ -80,7 +80,14 @@ go run ./scripts/doc-snippet-refs README.md docs/integrations/*.md ||
 
 step "6/9 erraudit gates"
 erraudit lint ./... --type legacy_as || fail "erraudit legacy_as"
-erraudit lint ./... --type stdlib_constructor --enforce-go-error-family ||
+# --modules none + --exclude scripts: the fleet erraudit build (cb96501)
+# enforces --enforce-go-error-family on every package it walks, including the
+# stdlib-only nested modules and the dev tooling. Those packages carry no
+# go-error-family dependency by design (endpoints and server_timing are
+# zero-dependency modules; scripts/ are standalone dev tools with zero
+# consumers), so this gate is scoped to the root module's library packages;
+# the nested modules run their own gates in step 6b.
+erraudit lint ./... --modules none --exclude scripts --type stdlib_constructor --enforce-go-error-family ||
 	fail "erraudit stdlib_constructor"
 
 step "6b/9 erraudit gates (nested modules; lint is root-only)"
@@ -91,7 +98,12 @@ step "6b/9 erraudit gates (nested modules; lint is root-only)"
 # release gate, not CI).
 (cd endpoints && erraudit lint ./... --type legacy_as) ||
 	fail "erraudit legacy_as (endpoints)"
-(cd endpoints && erraudit lint ./... --type stdlib_constructor --enforce-go-error-family) ||
+# The endpoints module is stdlib-only by design (zero external dependencies),
+# so it does not use go-error-family and the --enforce-go-error-family
+# precondition ("use when the project enforces go-error-family") does not
+# hold. The plain stdlib_constructor check stays, so adopting the family
+# becomes a deliberate, visible change here.
+(cd endpoints && erraudit lint ./... --type stdlib_constructor) ||
 	fail "erraudit stdlib_constructor (endpoints)"
 (cd server_timing && erraudit lint ./... --type legacy_as) ||
 	fail "erraudit legacy_as (server_timing)"

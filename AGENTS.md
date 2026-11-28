@@ -90,6 +90,18 @@ scripts/pre-sweep-check.sh
 # server_timing clean; endpoints clean too (2026-11-06 at module creation: all
 # three modes exit 0 — plain stdlib errors.New sentinels with concrete types, no
 # errorfamily, no legacy patterns, so even the advisory lane is empty).
+# BUILD CHANGE 2026-11-28 (erraudit cb96501): the same stdlib_constructor
+# --enforce-go-error-family gate now flags EVERY package the walk reaches —
+# endpoints (22 findings) and scripts/ (4) — although the flag's documented
+# precondition ("use when the project enforces go-error-family") does not hold
+# in either: both are deliberately errorfamily-free (endpoints is the
+# zero-dependency module; scripts/ are standalone dev tools with zero
+# consumers). The gates are scoped, not the code: the root run uses
+# --modules none --exclude scripts, and the endpoints per-root run drops the
+# enforce flag (adopting errorfamily there is a deliberate API decision, never
+# a lint fix). The scripts/ findings join the policy-rejected list; re-derive
+# this ledger after any erraudit build change, and never edit code to silence
+# a gate whose precondition is false.
 # The load-bearing `*errorfamily.Error` sentinels — do NOT migrate;
 # declaring `var errX error` breaks WithContext/WithCause call sites.
 # The 17 "declare it as the error interface" hints are ALSO rejected, and the
@@ -154,11 +166,11 @@ scripts/pre-sweep-check.sh
 # GOEXPERIMENT=jsonv2 prefix dropped 2026-10-09: json/v2 is standard in Go 1.27.
 erraudit lint ./... --max
 erraudit lint ./... --type legacy_as
-erraudit lint ./... --type stdlib_constructor --enforce-go-error-family
+erraudit lint ./... --modules none --exclude scripts --type stdlib_constructor --enforce-go-error-family
 
 # Real gates in the nested modules (erraudit lint is root-only; verified exit 0
 # across all six gate×module runs 2026-11-06):
-(cd endpoints && erraudit lint ./... --type legacy_as && erraudit lint ./... --type stdlib_constructor --enforce-go-error-family)
+(cd endpoints && erraudit lint ./... --type legacy_as && erraudit lint ./... --type stdlib_constructor)
 (cd server_timing && erraudit lint ./... --type legacy_as && erraudit lint ./... --type stdlib_constructor --enforce-go-error-family)
 
 # server_timing sub-module (run from server_timing/)

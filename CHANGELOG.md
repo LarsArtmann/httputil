@@ -8,6 +8,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- Nothing yet.
+
+### Changed
+
+- Nothing yet.
+
+### Fixed
+
+- Nothing yet.
+
+### Security
+
+- Nothing yet.
+
+## [1.9.1] - 2026-11-28
+
+Coordinated cut: `endpoints/v0.2.0` is tagged from the same commit — its only API change is the additive `Registry.HandleNested` below, and it also carries the `Accept` multi-line fix. `server_timing` does not move (unchanged since `server_timing/v1.0.3`).
+
+### Added
+
 - **`endpoints.Registry.HandleNested` — list the routes a nested handler
   serves** (issue #50) — a handler that owns its own route table (cqrs-htmx's
   `dashboardui`, any sub-mux) could only enter the listing as one opaque
@@ -50,6 +70,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   weight, and the JSON tie-break behaves as if the client had sent one line.
   Pinned by three `TestHandler_MultipleAcceptLines_*` tests, each verified to
   fail under the old first-line-only behavior.
+- **`CORSConfig.Validate` rejects credentials with a `"*"` entry in
+  `AllowedOrigins`** — the existing gate caught only the `AllowCredentials` plus
+  `AllowAllOrigins` pair, but the middleware reflects the requesting origin for
+  a `"*"` entry in `AllowedOrigins` as well, so the same browser-rejected,
+  credential-leaking configuration passed validation in its other spelling.
+  Both forms now fail with `cors.credentials_with_wildcard_origin` (Rejection),
+  whose message template names the configured origins and the fix;
+  `DefaultCORSConfig()` is unaffected. Pinned by
+  `TestCORSConfig_Validate_RejectsWildcardOriginInListWithCredentials` and its
+  two companions (the non-credentialed spelling still validates, and the
+  middleware does reflect the origin), plus the error-template completeness
+  test.
+
+### Changed
+
+- **`go-etag` patch bump to v0.6.2** — `github.com/larsartmann/go-etag/server`
+  and its `entitytag` indirect move 0.6.1 → 0.6.2; httputil's own API and
+  behavior are unchanged (the `ETag` adapter was removed in v1.1.0, the
+  dependency remains for the error-code registration), and `apidiff` against
+  the v1.9.0 baselines reports no exported change. The OTEL interop fixture
+  carries the same indirect versions and was re-tidied so its `GOWORK=off`
+  build keeps passing.
+- **README rebuilt as a task-oriented guide, and its recipes run as doc-tests**
+  — the front door now opens with who the library is for, the module and
+  dependency map, a quick start, and four complete chains by service shape
+  (loopback tool, JSON API, browser app, streaming service). Each recipe is a
+  compiled `Example` (`recipes_example_test.go`) with a verified `// Output:`,
+  and the README's anchor inventory, headline counts, and recipe bodies are
+  pinned by `readme_anchors_test.go`, `readme_httpspec_counts_test.go`, and
+  `readme_recipes_test.go`, so a stale count or broken link fails the suite
+  instead of shipping. New guides cover the gaps the rewrite surfaced:
+  [docs/integrations/streaming.md](docs/integrations/streaming.md),
+  [docs/integrations/reverse-proxy.md](docs/integrations/reverse-proxy.md), and
+  [docs/integrations/templ-htmx.md](docs/integrations/templ-htmx.md); a
+  streaming behavior test proves SSE reaches the client before the response
+  completes. The new agent router at
+  [.agents/skills/httputil/SKILL.md](.agents/skills/httputil/SKILL.md) is
+  link- and identifier-checked by `skill_refs_test.go`.
 
 ## [1.9.0] - 2026-11-14
 
@@ -844,7 +902,8 @@ Coordinated cut: `server_timing/v1.0.3` is tagged from the same commit (no API c
 
 ---
 
-[Unreleased]: https://github.com/larsartmann/httputil/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/larsartmann/httputil/compare/v1.9.1...HEAD
+[1.9.1]: https://github.com/larsartmann/httputil/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/larsartmann/httputil/compare/v1.8.0...v1.9.0
 [endpoints/v0.1.0]: https://github.com/larsartmann/httputil/compare/v1.8.0...endpoints/v0.1.0
 [1.8.0]: https://github.com/larsartmann/httputil/compare/v1.7.0...v1.8.0
