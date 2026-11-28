@@ -51,12 +51,12 @@ Read the one recipe that matches and copy it as written. Each is a godoc
 example that `go test` executes; each passes `MiddlewareStack.Validate()`
 and logs `request_id`.
 
-| The service is                           | Recipe                                                                          |
-| ---------------------------------------- | ------------------------------------------------------------------------------- |
-| A tool, daemon or job with a local port  | [Loopback tool](../../../README.md#loopback-tool-daemon-or-internal-job)       |
-| Server-rendered pages or HTMX            | [Browser application](../../../README.md#server-rendered-or-htmx-application)  |
-| A JSON API called cross-origin           | [JSON API](../../../README.md#json-api-called-cross-origin-by-browsers)        |
-| Server-sent events or long-lived bodies  | [Streaming](../../../README.md#server-sent-events-and-other-long-lived-responses) |
+| The service is                          | Recipe                                                                            |
+| --------------------------------------- | --------------------------------------------------------------------------------- |
+| A tool, daemon or job with a local port | [Loopback tool](../../../README.md#loopback-tool-daemon-or-internal-job)          |
+| Server-rendered pages or HTMX           | [Browser application](../../../README.md#server-rendered-or-htmx-application)     |
+| A JSON API called cross-origin          | [JSON API](../../../README.md#json-api-called-cross-origin-by-browsers)           |
+| Server-sent events or long-lived bodies | [Streaming](../../../README.md#server-sent-events-and-other-long-lived-responses) |
 
 Rules the recipes encode; do not reorder without a reason:
 

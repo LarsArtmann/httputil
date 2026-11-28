@@ -23,7 +23,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
-- Nothing yet.
+- **The `httputil` agent skill now loads** — `v1.9.1` shipped
+  [.agents/skills/httputil/SKILL.md](.agents/skills/httputil/SKILL.md) with a
+  frontmatter that is not valid YAML: the description held `": "` ("consumer
+  reviews: rebuilding"), which opens a mapping inside a plain scalar, so Crush
+  rejected the file at every session start (`mapping values are not allowed in
+  this context`) and never listed the skill. The description is now a folded
+  block scalar with the same text, and `skill_refs_test.go` pins that shape,
+  because the four existing guards matched the file as text and stayed green
+  on the broken one. The same test now counts the 1024-character limit in
+  characters instead of bytes.
 
 ### Security
 
