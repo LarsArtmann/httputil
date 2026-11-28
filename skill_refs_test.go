@@ -204,11 +204,8 @@ func skillDescription(t *testing.T, skill string) string {
 	lines := strings.Split(skill, "\n")
 	start := slices.Index(lines, skillDescriptionLine)
 	if start == -1 {
-		t.Fatalf(
-			"skill frontmatter has no %q line: a plain description turns the first %q in its prose into a mapping, and the loader rejects the skill",
-			skillDescriptionLine,
-			": ",
-		)
+		t.Fatalf("skill frontmatter has no %q line: a plain description ends at the first %q in its prose, "+
+			"and the loader rejects the skill", skillDescriptionLine, ": ")
 	}
 
 	folded := []string{}
@@ -221,7 +218,7 @@ func skillDescription(t *testing.T, skill string) string {
 
 		if text == "" || strings.TrimSpace(text) != text {
 			t.Fatalf(
-				"description line %q is not %q plus text without edge whitespace; any other line changes how YAML folds the text",
+				"description line %q is not %q plus text without edge whitespace; YAML folds only that shape",
 				lines[end],
 				skillDescriptionIndent,
 			)

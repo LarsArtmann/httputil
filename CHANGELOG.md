@@ -31,7 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   this context`) and never listed the skill. The description is now a folded
   block scalar with the same text, and `skill_refs_test.go` pins that shape,
   because the four existing guards matched the file as text and stayed green
-  on the broken one. The same test now counts the 1024-character limit in
+  on the broken one. The description-length check in that file now counts
   characters instead of bytes.
 
 ### Security
