@@ -94,6 +94,8 @@ jobs:
           args: >-
             --no-progress
             --exclude-path vendor
+            --max-retries 3
+            --retry-wait-time 5
             './**/*.md'
             './**/*.html'
           fail: true
