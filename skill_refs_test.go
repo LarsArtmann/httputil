@@ -30,7 +30,9 @@ const skillDescriptionIndent = "  "
 
 // skillFrontmatterKeyPattern captures a frontmatter key line that may follow
 // the description.
-var skillFrontmatterKeyPattern = regexp.MustCompile(`^(?:allowed-tools|compatibility|disable-model-invocation|license|metadata|user-invocable): `)
+var skillFrontmatterKeyPattern = regexp.MustCompile(
+	`^(?:allowed-tools|compatibility|disable-model-invocation|license|metadata|user-invocable): `,
+)
 
 // TestSkill_LinksResolveToReadmeHeadings pins every README anchor the skill
 // routes to, so the skill cannot point agents at a section that moved.
@@ -201,8 +203,11 @@ func skillDescription(t *testing.T, skill string) string {
 	lines := strings.Split(skill, "\n")
 	start := slices.Index(lines, skillDescriptionLine)
 	if start == -1 {
-		t.Fatalf("skill frontmatter has no %q line: a plain description turns the first %q in its prose into a mapping, and the loader rejects the skill",
-			skillDescriptionLine, ": ")
+		t.Fatalf(
+			"skill frontmatter has no %q line: a plain description turns the first %q in its prose into a mapping, and the loader rejects the skill",
+			skillDescriptionLine,
+			": ",
+		)
 	}
 
 	folded := []string{}
@@ -213,9 +218,12 @@ func skillDescription(t *testing.T, skill string) string {
 			break
 		}
 
-		if strings.TrimSpace(text) != text {
-			t.Fatalf("description line %q is not %q plus text without edge whitespace; any other line changes how YAML folds the text",
-				lines[end], skillDescriptionIndent)
+		if text == "" || strings.TrimSpace(text) != text {
+			t.Fatalf(
+				"description line %q is not %q plus text without edge whitespace; any other line changes how YAML folds the text",
+				lines[end],
+				skillDescriptionIndent,
+			)
 		}
 
 		folded = append(folded, text)
