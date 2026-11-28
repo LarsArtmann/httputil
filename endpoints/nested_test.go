@@ -599,3 +599,77 @@ func TestHandleNested_HostScopedRecordedRoute_IsNotAChildDuplicate(t *testing.T)
 		t.Errorf("len(Routes()) = %d, want 3", got)
 	}
 }
+
+func TestHandleNested_DuplicateMountPattern_ReturnsMuxRejectionAndRecordsNothing(t *testing.T) {
+	t.Parallel()
+
+	registry := NewRegistry()
+	mux := http.NewServeMux()
+
+	if err := registry.Handle(mux, "GET /dashboard/", http.NotFoundHandler(), ""); err != nil {
+		t.Fatalf("Handle returned error: %v", err)
+	}
+
+	before := registry.Routes()
+
+	err := registry.HandleNested(
+		mux,
+		"GET /dashboard/",
+		newSubtreeHandler(),
+		"",
+		[]Route{{Method: http.MethodGet, Pattern: "/-/versionz"}},
+	)
+
+	rejected, ok := errors.AsType[*muxRejectedError](err)
+	if !ok {
+		t.Fatalf("err = %v, want *muxRejectedError", err)
+	}
+
+	if rejected.pattern != "GET /dashboard/" {
+		t.Errorf("rejected.pattern = %q, want %q", rejected.pattern, "GET /dashboard/")
+	}
+
+	if got := registry.Routes(); len(got) != len(before) {
+		t.Errorf("len(Routes()) = %d, want %d (rejection must not record)", len(got), len(before))
+	}
+}
+
+func TestHandleNested_DuplicateMethodLessChild_NamesThePatternWithoutMethod(t *testing.T) {
+	t.Parallel()
+
+	err := NewRegistry().HandleNested(
+		http.NewServeMux(),
+		"/dashboard/",
+		newSubtreeHandler(),
+		"",
+		[]Route{
+			{Pattern: "/-/x"},
+			{Pattern: "/-/x", Summary: "again"},
+		},
+	)
+
+	if !errors.Is(err, errNestedRouteDuplicate) {
+		t.Fatalf("err = %v, want errNestedRouteDuplicate", err)
+	}
+
+	if !strings.Contains(err.Error(), `"/dashboard/-/x"`) {
+		t.Errorf("err = %v, want the pattern quoted with no method prefix", err)
+	}
+}
+
+func TestHandleNested_MountWithoutPath_RejectsManifest(t *testing.T) {
+	t.Parallel()
+
+	registry := NewRegistry()
+	mux := http.NewServeMux()
+
+	// "GET" alone has no path, so there is nothing to join a child to; the
+	// subtree guard rejects it before ServeMux would.
+	err := registry.HandleNested(mux, "GET", newSubtreeHandler(), "", []Route{{Pattern: "/-/x"}})
+
+	if !errors.Is(err, errMountNotSubtree) {
+		t.Errorf("err = %v, want errMountNotSubtree", err)
+	}
+
+	assertNestedRegistrationRejected(t, registry, mux)
+}

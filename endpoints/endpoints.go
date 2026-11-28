@@ -340,10 +340,6 @@ func registerOnMux(mux *http.ServeMux, pattern string, handler http.Handler) err
 // concurrent publication won the race. Recording the mount and its manifest in
 // a single snapshot keeps a nested registration from ever being half-listed.
 func (r *Registry) recordAll(routes []Route) {
-	if len(routes) == 0 {
-		return
-	}
-
 	for {
 		current := r.routes.Load()
 
