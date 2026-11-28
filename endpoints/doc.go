@@ -7,6 +7,12 @@
 // recorded in the listing in one declaration. [Register] mounts the listing
 // handler itself, which then lists every registered route including its own.
 //
+// A handler that owns its own route table (a sub-mux, or a library UI that
+// publishes its routes) enters through [Registry.HandleNested]: one
+// declaration mounts the subtree once and records the manifest of routes the
+// handler serves beneath it, so a mounted sub-surface is listed route by route
+// instead of as one opaque row.
+//
 //	routes := endpoints.NewRegistry()
 //	mux := http.NewServeMux()
 //

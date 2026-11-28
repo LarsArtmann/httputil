@@ -6,7 +6,7 @@
 
 Self-describing HTTP route registration for Go's `http.ServeMux`: register your routes through a `Registry` and get a `GET /endpoints` listing of them all — JSON for API clients, an HTML table for humans, picked by content negotiation on the `Accept` header.
 
-`*http.ServeMux` cannot enumerate the patterns registered on it, so a listing needs its own source of truth. The registry is that source: every route registered through it is mounted on the mux AND recorded in one declaration, so the listing can never drift from what is actually served.
+`*http.ServeMux` cannot enumerate the patterns registered on it, so a listing needs its own source of truth. The registry is that source: every route registered through it is mounted on the mux AND recorded in one declaration, so the listing can never drift from what is actually served. A handler that owns its own route table (a sub-mux, or a library UI that publishes its manifest) enters through `HandleNested`, which mounts the subtree once and lists the routes it serves beneath it.
 
 Zero dependencies. This module is stdlib-only, so you can add it to a service without pulling in the full [`httputil`](https://github.com/larsartmann/httputil) dependency set.
 
@@ -68,6 +68,30 @@ func main() {
 ```
 
 The same URL in a browser (`Accept: text/html,...`) serves a plain HTML table.
+
+## Nested Handlers
+
+A handler that owns its own route table — a sub-mux, or a library UI such as [cqrs-htmx's `dashboardui`](https://github.com/larsartmann/cqrs-htmx) — mounts once and publishes its manifest. `HandleNested` records both the mount and the routes the child serves beneath it, so the listing shows the sub-surface route by route instead of one opaque subtree row:
+
+```go
+manifest := make([]endpoints.Route, 0, len(dash.Routes()))
+for _, route := range dash.Routes() {
+	manifest = append(manifest, endpoints.Route{
+		Method:  route.Method,
+		Pattern: route.Pattern, // child-relative, e.g. "/-/versionz"
+		Summary: route.Why,
+	})
+}
+
+err := routes.HandleNested(mux, "/dashboard/", dash.Handler(), "Event-store UI", manifest)
+```
+
+- The handler is mounted **once**, at the mount pattern, exactly as `Handle` mounts it; the manifest rows only describe it. Overriding an individual child route elsewhere on the mux (rewriting a stylesheet, say) keeps working.
+- Child patterns are **child-relative** (`/-/versionz`), with the method carried in `Route.Method` — the shape a library manifest already has. The listing renders them joined to the mount: `/dashboard/` + `/-/versionz` → `/dashboard/-/versionz`. A child root `/` renders as the mount's exact-match form, `/dashboard/{$}`.
+- An empty manifest records just the mount. A mount whose path does not end in `/` cannot serve descendants, so it is rejected with its manifest rather than listing routes that are unreachable.
+- Child rows are validated like any other row (non-empty, relative, UTF-8), and a joined pattern already in the listing is rejected with the pattern named — all before anything is mounted.
+
+The manifest is your statement about what the child serves; the registry cannot verify it, but recording it at the mount site keeps it next to the wiring instead of in a separate, drift-prone list.
 
 ## Content Negotiation
 

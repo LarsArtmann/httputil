@@ -439,7 +439,7 @@ func TestHandleNested_DuplicateOfRecordedRoute_ReturnsErrorNamingIt(t *testing.T
 	registry := NewRegistry()
 	mux := http.NewServeMux()
 
-	if err := registry.Handle(mux, "/dashboard/-/versionz", http.NotFoundHandler(), ""); err != nil {
+	if err := registry.Handle(mux, "GET /dashboard/-/versionz", http.NotFoundHandler(), ""); err != nil {
 		t.Fatalf("Handle returned error: %v", err)
 	}
 
@@ -569,5 +569,33 @@ func assertNestedRegistrationRejected(t *testing.T, registry *Registry, mux *htt
 
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want %d (the mount must not be registered)", rec.Code, http.StatusNotFound)
+	}
+}
+
+func TestHandleNested_HostScopedRecordedRoute_IsNotAChildDuplicate(t *testing.T) {
+	t.Parallel()
+
+	registry := NewRegistry()
+	mux := http.NewServeMux()
+
+	// A host-scoped pattern is a different endpoint from a host-less row with
+	// the same path and method, so it must not shadow the child manifest.
+	if err := registry.Handle(mux, "GET example.com/dashboard/-/versionz", http.NotFoundHandler(), ""); err != nil {
+		t.Fatalf("Handle returned error: %v", err)
+	}
+
+	err := registry.HandleNested(
+		mux,
+		"/dashboard/",
+		newSubtreeHandler(),
+		"",
+		[]Route{{Method: http.MethodGet, Pattern: "/-/versionz"}},
+	)
+	if err != nil {
+		t.Fatalf("HandleNested returned error: %v", err)
+	}
+
+	if got := len(registry.Routes()); got != 3 {
+		t.Errorf("len(Routes()) = %d, want 3", got)
 	}
 }

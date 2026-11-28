@@ -101,3 +101,38 @@ func ExampleRegistry_Routes() {
 	// "GET" "GET /users/{id}" "Fetch one user"
 	// "" "example.com/{$}" "Host root"
 }
+
+func ExampleRegistry_HandleNested() {
+	// A handler that owns its own route table is mounted once; its manifest is
+	// recorded alongside the mount, so the listing shows the routes it serves
+	// instead of one opaque subtree row.
+	routes := NewRegistry()
+	mux := http.NewServeMux()
+
+	dashboard := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+
+	err := routes.HandleNested(mux, "/dashboard/", dashboard, "Event-store UI", []Route{
+		{Method: http.MethodGet, Pattern: "/", Summary: "Dashboard root"},
+		{Method: http.MethodGet, Pattern: "/-/versionz", Summary: "Build info"},
+	})
+	if err != nil {
+		fmt.Println("registration error:", err)
+
+		return
+	}
+
+	if err := Register(mux, routes); err != nil {
+		fmt.Println("registration error:", err)
+
+		return
+	}
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/endpoints", nil))
+	fmt.Println(rec.Body.String())
+
+	// Output:
+	// {"endpoints":[{"method":"","pattern":"/dashboard/","summary":"Event-store UI"},{"method":"GET","pattern":"/dashboard/-/versionz","summary":"Build info"},{"method":"GET","pattern":"/dashboard/{$}","summary":"Dashboard root"},{"method":"GET","pattern":"GET /endpoints","summary":"Endpoint listing (this page)"}]}
+}

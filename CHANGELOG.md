@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **`endpoints.Registry.HandleNested` — list the routes a nested handler
+  serves** (issue #50) — a handler that owns its own route table (cqrs-htmx's
+  `dashboardui`, any sub-mux) could only enter the listing as one opaque
+  subtree row, because `Handle` requires the route's own handler and `Routes`
+  is read-only. `HandleNested(mux, pattern, handler, summary, child)` mounts
+  the subtree once — exactly as `Handle` mounts it — and records the manifest
+  the child publishes alongside the mount, in one declaration: child patterns
+  are child-relative (`/-/versionz`, `/`) and are listed joined to the mount's
+  path (`/dashboard/-/versionz`; a child root `/` renders as the mount's
+  exact-match form `/dashboard/{$}`). The child handler is mounted once, so a
+  consumer that overrides an individual child route elsewhere on the mux keeps
+  working. An empty manifest records just the mount; a mount that cannot serve
+  descendants (path not ending in `/`), a child row that is empty, not
+  relative, or not valid UTF-8, and a joined pattern already in the listing are
+  all rejected before anything is mounted, with the offending pattern named.
+  The mount and its manifest publish as one atomic snapshot, so the listing is
+  never half-registered.
+
 ### Security
 
 - CI toolchain pins raised to go1.27.4 (ci.yml, nightly-fuzz.yml, release.yml):
