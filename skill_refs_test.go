@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // skillPath is the repository-local Crush skill for this library.
@@ -31,7 +32,7 @@ const skillDescriptionIndent = "  "
 // skillFrontmatterKeyPattern captures a frontmatter key line that may follow
 // the description.
 var skillFrontmatterKeyPattern = regexp.MustCompile(
-	`^(?:allowed-tools|compatibility|disable-model-invocation|license|metadata|user-invocable): `,
+	`^(?:allowed-tools|compatibility|disable-model-invocation|license|metadata|user-invocable):(?: |$)`,
 )
 
 // TestSkill_LinksResolveToReadmeHeadings pins every README anchor the skill
@@ -171,8 +172,8 @@ func TestSkill_FrontmatterNamesTheFolder(t *testing.T) {
 		t.Errorf("skill frontmatter does not start with `name: httputil`")
 	}
 
-	if description := skillDescription(t, string(skill)); len(description) > 1024 {
-		t.Errorf("description is %d characters, want 1024 or fewer", len(description))
+	if description := skillDescription(t, string(skill)); utf8.RuneCountInString(description) > 1024 {
+		t.Errorf("description is %d characters, want 1024 or fewer", utf8.RuneCountInString(description))
 	}
 }
 
