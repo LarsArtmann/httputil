@@ -50,7 +50,7 @@ _Date: 2026-11-28 02:23 CET · Repo: `~/projects/httputil` · Scope: `endpoints`
 | b1 | `FEATURES.md` `_Updated:` header note | written, **uncommitted** at report time | daemon sweep; verify it lands verbatim |
 | b2 | Release plumbing | `[Unreleased]/Added` entry only | no tag; `HandleNested` is unreleased after `endpoints/v0.1.0`. Next tag must be cut per RELEASE.md (redo apidiff baseline zip in the release commit) |
 | b3 | apidiff baseline `apidiff/endpoints.export.zip` | **deliberately not regenerated** (README ritual: only in a release commit) | the next release commit MUST regenerate it, otherwise the baseline stops describing master |
-| b4 | Issue #50 communication | not commented, not closed | needs a "shipped on master, unreleased, will land in the next endpoints tag" note naming the extra `errMountNotSubtree` rule I introduced |
+| b4 | Issue #50 communication | ~~not commented, not closed~~ **done 2026-11-28 02:31** — [comment](https://github.com/LarsArtmann/httputil/issues/50#issuecomment-7231651638) posted (voice-checked against `github-voice`) and the issue closed `completed`; the comment states the API, the join rules, the `errMountNotSubtree` addition, and that it is unreleased | — |
 | b5 | Consumer adoption (bank-sync `eventstoredashboard.go:124`, the issue's motivating call site) | not done — different repo | swap the single `routes.handle(...)` subtree row for `HandleNested` + `dash.Routes()` mapping; bank-sync's ADR-025 gets amended |
 | b6 | Atomicity proof | the concurrency test asserts rows are prefixed, not that a mount row can never be observed without its manifest | a stronger test would need an interleaving hook; either add one or document the invariant as design-by-construction |
 | b7 | Root `README.md` audit | only the symbol-drift checker ran over it | I did not verify whether the root README carries an `endpoints` API table that should mention `HandleNested` |
@@ -92,7 +92,7 @@ _Date: 2026-11-28 02:23 CET · Repo: `~/projects/httputil` · Scope: `endpoints`
 1. **Definition-of-done checklist per touched module:** build → vet → `-race` (repeat) → lint → **coverage ≥ the module's standing number** → docs sweep → apidiff → pre-sweep → fmt. Coverage is the one that caught a real defect; make it non-optional.
 2. **Finish the doc-snippet gate.** `doc-snippet-refs` should type-check fences inside a synthetic package (or at least flag undefined identifiers in the same fence), so illustrative helpers cannot ship as API claims.
 3. **Resolve the `.golangci.yml` go-pin drift in `endpoints`** (1.26.4 vs `go 1.27`). Either align it or document why a nested module lints at an older language version.
-4. **Error-sentinel inventory for `endpoints`.** The module grows a private error vocabulary (now 12 sentinels) with no table; add one section to README/`docs/architecture-reference.md` listing sentinel → trigger → which registration path returns it.
+4. **Error-sentinel inventory for `endpoints`.** The module grows a private error vocabulary (now 14 sentinels — 10 in `endpoints.go`, 4 in `qvalue.go`) with no table; add one section to README/`docs/architecture-reference.md` listing sentinel → trigger → which registration path returns it.
 5. **Naming review of the new API.** "Nested" describes the shape, not the domain. Candidates: `HandleSubtree(..., manifest Manifest)`, `Manifest []Route`. `dashboardui` calls it `Routes()`/`Route`; the registry already calls its flat set "routes". A named `Manifest` type would read better at call sites and could eventually carry the child-root rule.
 6. **Concurrency claim hygiene.** Duplicate detection is snapshot-based: two concurrent `HandleNested` calls can both pass the check. Either state that explicitly in the godoc ("best-effort under concurrent registration; the mux still rejects duplicate mounts") or serialize the check.
 7. **One-rule doc placement.** The child-root → `{$}` rule lives in three docs; `Route.Pattern`'s godoc only gestures at it. Duplicating a rule invites divergence — pick the canonical sentence and link to it.
@@ -105,7 +105,7 @@ _Date: 2026-11-28 02:23 CET · Repo: `~/projects/httputil` · Scope: `endpoints`
 ## f) NEXT 50 THINGS (ordered by impact; all scoped to this work and its immediate edges)
 
 1. Commit the pending `FEATURES.md` header edit (or let the daemon sweep it) and verify it landed.
-2. Comment on issue #50 with the shipped API, the `{$}` rule, and the added `errMountSubtree`-class guard; close it once released or keep it open with a "unreleased on master" marker.
+2. Comment on issue #50 with the shipped API, the `{$}` rule, and the added mount-must-end-in-`/` guard — **done 2026-11-28 02:31**: commented and closed as completed (`gh issue comment 50`, `gh issue close 50 --reason completed`).
 3. Decide and record the version plan: `endpoints/v0.2.0` (new exported API, 0.x minor) vs `v0.1.1`.
 4. In the release commit, regenerate `apidiff/endpoints.export.zip` (it must include `HandleNested` + `Registry`/`Route` doc changes).
 5. Add the `[Unreleased]` → `[endpoints/v0.2.0]` section move with a compare-link definition at tag time (CI's changelog-link check enforces it).
@@ -118,7 +118,7 @@ _Date: 2026-11-28 02:23 CET · Repo: `~/projects/httputil` · Scope: `endpoints`
 12. Benchmark `HandleNested` with 1 / 10 / 50 manifest rows (`BenchmarkHandleNested`) to make the atomic copy cost visible.
 13. Add a benchmark for `Routes()` after 100 nested registrations (snapshot copy cost).
 14. Document the duplicate-check concurrency caveat in `HandleNested`'s godoc (one sentence).
-15. Add the endpoints error-sentinel table (README or architecture-reference) — 12 sentinels, which path returns each.
+15. Add the endpoints error-sentinel table (README or architecture-reference) — 14 sentinels, which path returns each.
 16. Align `endpoints/.golangci.yml` `run.go` with `go 1.27` (or document the pin).
 17. Decide on the `Manifest []Route` named type + `HandleSubtree` naming; if adopted, do it before the tag so there is no rename after release.
 18. Add `HandleNestedFunc` only if a consumer asks (record the YAGNI decision in ROADMAP instead of code).
@@ -161,7 +161,7 @@ _Date: 2026-11-28 02:23 CET · Repo: `~/projects/httputil` · Scope: `endpoints`
 
 1. **Version/tag plan:** should this land as `endpoints/v0.2.0` (new exported API under the pre-1.0 "breaking changes are minor" rule) or as `v0.1.1`, and do you want the tag cut in this session or deferred to a release batch?
 2. **API naming:** keep `HandleNested(... child []Route)`, or is this the moment to adopt `HandleSubtree(..., manifest Manifest)` with a named `Manifest []Route` type — before the tag, so no rename churn is ever published?
-3. **Issue handling and commit authorship:** may I comment on and close issue #50 (and with what "unreleased on master" wording), and do you want a deliberate conventional commit replacing the twin `chore: auto-commit N file(s)` daemon commits (soft-reset + one authored commit, only if all unpushed commits are verifiably mine)?
+3. ~~**Issue handling and commit authorship:** may I comment on and close issue #50 …~~ **answered 2026-11-28: comment + close approved, done at 02:31** (draft kept at `docs/drafts/2026-11-28_02-30_issue-50-closing-comment.md`). Still open: do you want a deliberate conventional commit replacing the twin `chore: auto-commit N file(s)` daemon commits (soft-reset + one authored commit, only if every unpushed commit is verifiably mine — the daemon has already pushed, so this now needs a new branch or an accepted amend-on-master)?
 
 ---
 
