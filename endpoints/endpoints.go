@@ -33,7 +33,7 @@ type Route struct {
 	// Pattern is the full ServeMux pattern as registered, including any
 	// method and host segments, e.g. "GET /users/{id}". Rows recorded through
 	// [Registry.HandleNested] carry the joined form instead: the mount's path
-	// with the child pattern appended ("/dashboard/-/versionz"), while the
+	// with the child pattern appended ("/dashboard/version"), while the
 	// mount row itself keeps its pattern exactly as registered.
 	Pattern string `json:"pattern"`
 
@@ -168,11 +168,15 @@ func (r *Registry) Handle(mux *http.ServeMux, pattern string, handler http.Handl
 // pattern is the subtree mount ("/dashboard/", "GET /dashboard/", ...) and is
 // registered on the mux exactly as [Registry.Handle] registers it: once, with
 // the mount's own handler. child is the handler's manifest, child-relative: a
-// child pattern is a path beneath the mount ("/-/versionz", "/") and the method
+// child pattern is a path beneath the mount ("/version", "/") and the method
 // is carried in Route.Method, matching the shape dashboardui.Routes returns.
+// The child owns its patterns: the registry lists whatever the manifest
+// declares and never invents a segment (dashboardui's own rows use a "-/"
+// reserved namespace, e.g. "/-/versionz", which lists as
+// "/dashboard/-/versionz").
 //
 // Child rows are recorded with the mount's path joined to the child pattern:
-// "/dashboard/" + "/-/versionz" records "/dashboard/-/versionz", and a child
+// "/dashboard/" + "/version" records "/dashboard/version", and a child
 // root "/" records the mount's exact-match form "/dashboard/{$}" (the rule for
 // ServeMux's subtree-versus-root distinction). Nothing else is mounted, so a
 // consumer that overrides one child route elsewhere on the mux — bank-sync
@@ -483,7 +487,7 @@ func displayPattern(method, pattern string) string {
 }
 
 // joinNestedPattern joins a child-relative pattern to the mount's path:
-// "/dashboard/" + "/-/versionz" is "/dashboard/-/versionz", and a child root
+// "/dashboard/" + "/version" is "/dashboard/version", and a child root
 // "/" renders as the mount point's exact-match form "/dashboard/{$}".
 func joinNestedPattern(mountPath, childPattern string) string {
 	mount := strings.TrimSuffix(mountPath, "/")

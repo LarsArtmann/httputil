@@ -78,7 +78,7 @@ manifest := make([]endpoints.Route, 0, len(dash.Routes()))
 for _, route := range dash.Routes() {
 	manifest = append(manifest, endpoints.Route{
 		Method:  route.Method,
-		Pattern: route.Pattern, // child-relative, e.g. "/-/versionz"
+		Pattern: route.Pattern, // child-relative, e.g. "/version" or "/-/versionz"
 		Summary: route.Why,
 	})
 }
@@ -87,7 +87,7 @@ err := routes.HandleNested(mux, "/dashboard/", dash.Handler(), "Event-store UI",
 ```
 
 - The handler is mounted **once**, at the mount pattern, exactly as `Handle` mounts it; the manifest rows only describe it. Overriding an individual child route elsewhere on the mux (rewriting a stylesheet, say) keeps working.
-- Child patterns are **child-relative** (`/-/versionz`), with the method carried in `Route.Method` — the shape a library manifest already has. The listing renders them joined to the mount: `/dashboard/` + `/-/versionz` → `/dashboard/-/versionz`. A child root `/` renders as the mount's exact-match form, `/dashboard/{$}`.
+- Child patterns are **child-relative** (`/version`), with the method carried in `Route.Method` — the shape a library manifest already has. The listing renders them joined to the mount: `/dashboard/` + `/version` → `/dashboard/version`. The child owns its path shape and the registry never invents a segment; `dashboardui` puts its own machine routes under a `/-/` reserved namespace, so its `/-/versionz` row lists as `/dashboard/-/versionz`. A child root `/` renders as the mount's exact-match form, `/dashboard/{$}`.
 - An empty manifest records just the mount. A mount whose path does not end in `/` cannot serve descendants, so it is rejected with its manifest rather than listing routes that are unreachable.
 - Child rows are validated like any other row (non-empty, relative, UTF-8), and a joined pattern already in the listing is rejected with the pattern named — all before anything is mounted.
 

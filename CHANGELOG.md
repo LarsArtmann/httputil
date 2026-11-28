@@ -12,7 +12,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
-- Nothing yet.
+- **The `HandleNested` docs use a dash-free child pattern** — the join rule was
+  illustrated with `/-/versionz`, which is cqrs-htmx `dashboardui`'s own
+  reserved-namespace convention, not something the registry introduces; read as
+  canonical, it implied a segment the API adds. The godoc and the README now
+  show `/dashboard/` + `/version` → `/dashboard/version` and say plainly that
+  the child owns its patterns and the registry never invents a segment, while
+  the faithful `dashboardui` adapter example keeps its real `/-/versionz` row.
+  Docs only — no API or behavior change.
 
 ### Fixed
 
