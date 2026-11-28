@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -20,6 +21,15 @@ var skillReadmeLinkPattern = regexp.MustCompile(`README\.md#([A-Za-z0-9-]+)`)
 
 // skillSymbolPattern captures qualified library identifiers in prose.
 var skillSymbolPattern = regexp.MustCompile(`httputil\.([A-Z][A-Za-z0-9]*)`)
+
+// skillDescriptionLine opens the description as a folded block scalar.
+const skillDescriptionLine = "description: >-"
+
+// skillDescriptionIndent starts every line of the description block.
+const skillDescriptionIndent = "  "
+
+// skillFrontmatterKeyPattern captures a top-level frontmatter key line.
+var skillFrontmatterKeyPattern = regexp.MustCompile(`^[a-z][a-z-]*: `)
 
 // TestSkill_LinksResolveToReadmeHeadings pins every README anchor the skill
 // routes to, so the skill cannot point agents at a section that moved.
@@ -144,7 +154,8 @@ func TestSkill_NamesOnlyExportedSymbols(t *testing.T) {
 }
 
 // TestSkill_FrontmatterNamesTheFolder pins the loader's name rule: the
-// frontmatter name matches the directory.
+// frontmatter name matches the directory, and the description stays within
+// the 1024 characters the skill format allows.
 func TestSkill_FrontmatterNamesTheFolder(t *testing.T) {
 	t.Parallel()
 
@@ -157,13 +168,66 @@ func TestSkill_FrontmatterNamesTheFolder(t *testing.T) {
 		t.Errorf("skill frontmatter does not start with `name: httputil`")
 	}
 
-	description := regexp.MustCompile(`(?s)^---\n.*?description: (.*?)\n(?:user-invocable|license|metadata|allowed-tools|---)`).
-		FindStringSubmatch(string(skill))
-	if description == nil {
-		t.Fatal("no description in the skill frontmatter")
+	if description := skillDescription(t, string(skill)); len(description) > 1024 {
+		t.Errorf("description is %d characters, want 1024 or fewer", len(description))
+	}
+}
+
+// TestSkill_FrontmatterDescriptionIsBlockScalar pins the description to a
+// block scalar. A plain scalar turns the first ": " in its prose into a
+// mapping, and the loader then rejects the skill with "mapping values are not
+// allowed in this context" while every link and symbol guard stays green.
+func TestSkill_FrontmatterDescriptionIsBlockScalar(t *testing.T) {
+	t.Parallel()
+
+	skill, err := os.ReadFile(skillPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", skillPath, err)
 	}
 
-	if len(description[1]) > 1024 {
-		t.Errorf("description is %d characters, want 1024 or fewer", len(description[1]))
+	if description := skillDescription(t, string(skill)); description == "" {
+		t.Fatal("the description block holds no text")
 	}
+}
+
+// skillDescription returns the description as the loader folds it: the lines
+// under the block-scalar indicator, joined by single spaces. It fails the test
+// when the frontmatter has any other shape, because then the loader sees a
+// different text or none at all.
+func skillDescription(t *testing.T, skill string) string {
+	t.Helper()
+
+	lines := strings.Split(skill, "\n")
+	start := slices.Index(lines, skillDescriptionLine)
+	if start == -1 {
+		t.Fatalf("skill frontmatter has no %q line: a plain description turns the first %q in its prose into a mapping, and the loader rejects the skill",
+			skillDescriptionLine, ": ")
+	}
+
+	folded := []string{}
+	end := start + 1
+	for end < len(lines) {
+		text, ok := strings.CutPrefix(lines[end], skillDescriptionIndent)
+		if !ok {
+			break
+		}
+
+		if strings.TrimSpace(text) != text {
+			t.Fatalf("description line %q is not %q plus text without edge whitespace; any other line changes how YAML folds the text",
+				lines[end], skillDescriptionIndent)
+		}
+
+		folded = append(folded, text)
+		end++
+	}
+
+	if end == len(lines) {
+		t.Fatal("the description block reaches the end of the file: the frontmatter never closes")
+	}
+
+	if terminator := lines[end]; terminator != "---" && !skillFrontmatterKeyPattern.MatchString(terminator) {
+		t.Fatalf("description block ends at %q, want %q or a frontmatter key", terminator, "---")
+	}
+
+	return strings.Join(folded, " ")
 }
