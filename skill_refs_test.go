@@ -28,8 +28,9 @@ const skillDescriptionLine = "description: >-"
 // skillDescriptionIndent starts every line of the description block.
 const skillDescriptionIndent = "  "
 
-// skillFrontmatterKeyPattern captures a top-level frontmatter key line.
-var skillFrontmatterKeyPattern = regexp.MustCompile(`^[a-z][a-z-]*: `)
+// skillFrontmatterKeyPattern captures a frontmatter key line that may follow
+// the description.
+var skillFrontmatterKeyPattern = regexp.MustCompile(`^(?:allowed-tools|compatibility|disable-model-invocation|license|metadata|user-invocable): `)
 
 // TestSkill_LinksResolveToReadmeHeadings pins every README anchor the skill
 // routes to, so the skill cannot point agents at a section that moved.
@@ -226,7 +227,7 @@ func skillDescription(t *testing.T, skill string) string {
 	}
 
 	if terminator := lines[end]; terminator != "---" && !skillFrontmatterKeyPattern.MatchString(terminator) {
-		t.Fatalf("description block ends at %q, want %q or a frontmatter key", terminator, "---")
+		t.Fatalf("description block ends at %q, want %q or another frontmatter key", terminator, "---")
 	}
 
 	return strings.Join(folded, " ")

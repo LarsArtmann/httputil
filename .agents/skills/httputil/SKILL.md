@@ -1,6 +1,16 @@
 ---
 name: httputil
-description: Use this skill when a Go project needs HTTP middleware or server plumbing and the task names httputil or any piece it ships — CORS, CSRF, rate limiting, panic recovery, request IDs, security headers, CSP nonce, request timeout, logging, compression, body size limit, health checks, graceful shutdown, middleware ordering, "add middleware to my net/http server", "hand-rolled middleware", SSE through middleware, "is httputil worth it", or an adoption review of a repo that imports github.com/larsartmann/httputil. Use it even when the library is not named. It stops two failures seen across 40 consumer reviews: rebuilding middleware the library already ships, and copying a chain that fails httputil's own ordering check.
+description: >-
+  Use this skill when a Go project needs HTTP middleware or server plumbing and
+  the task names httputil or any piece it ships — CORS, CSRF, rate limiting,
+  panic recovery, request IDs, security headers, CSP nonce, request timeout,
+  logging, compression, body size limit, health checks, graceful shutdown,
+  middleware ordering, "add middleware to my net/http server", "hand-rolled middleware",
+  SSE through middleware, "is httputil worth it", or an adoption review of a
+  repo that imports github.com/larsartmann/httputil. Use it even when the
+  library is not named. It stops two failures seen across 40 consumer reviews:
+  rebuilding middleware the library already ships, and copying a chain that
+  fails httputil's own ordering check.
 ---
 
 # Using httputil superbly
