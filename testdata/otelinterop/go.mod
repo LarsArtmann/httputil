@@ -9,7 +9,7 @@
 // when this module stops building.
 module github.com/larsartmann/httputil/testdata/otelinterop
 
-go 1.27.3
+go 1.27
 
 require (
 	github.com/larsartmann/go-appkit/otel v0.3.0
