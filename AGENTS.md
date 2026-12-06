@@ -237,6 +237,9 @@ cue vet -d '#CIWorkflow' ../cue-policy .github/workflows/nightly-fuzz.yml
 
 `golangci-lint run` is the authoritative quality gate — it's configured with ~70 linters (see `.golangci.yml`). `go vet` alone is insufficient.
 
+- Plain `buildflow` is the canonical gate (`--dry-run --verbose` first); never overlap two
+  full BuildFlow runs (SQLITE_BUSY on every checkpoint).
+
 ### Auto-Git-Commit Daemon
 
 An auto-git-commit daemon commits continuously; unexpected commits are expected, and inferred messages may be generic. For deliberate commits, run `git commit` explicitly with `--no-verify` when the pre-commit hook is unavailable (e.g., `dprint` missing). Interplay with BuildFlow: the daemon sweeps edits into heuristic commits within ~a minute, so an explicit `git commit` right after editing often finds "nothing to commit"; consolidate with `git reset --soft <last-pushed>` + one deliberate commit ONLY when every unpushed commit is verifiably yours (check file lists first — a parallel writer in the same window means their work rides the same daemon commits and the push must wait for their quiescence). Consequence: git-log co-change analysis is unreliable here — the daemon batches unrelated files into single commits, so use dependency graphs, not "changed together" evidence. The red-master class this causes (the daemon commits non-compiling intermediates; 2026-10-14 incident) has a build-gate proposal pending an owner ruling: [docs/planning/2026-10-15_02-35_daemon-presweep-build-gate-proposal.md](docs/planning/2026-10-15_02-35_daemon-presweep-build-gate-proposal.md).
