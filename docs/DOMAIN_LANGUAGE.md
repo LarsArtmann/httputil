@@ -264,10 +264,12 @@ Invariants and policies that the library enforces.
 - `WriteHeader` only captures on **first call**; subsequent calls are ignored for capture but still delegated
 - `Write` implicitly sets status 200 if no `WriteHeader` was called yet
 - `Flush` and `Hijack` are optional — they delegate only if the underlying ResponseWriter supports them
+- `Flush` discards the outcome (`http.Flusher` has no error channel); `FlushError` reports it — `http.flush_failed` (Transient) or `http.flush_unsupported` (Infrastructure) when no writer in the chain flushes
+- `Unwrap` exposes the wrapped writer, so `http.ResponseController` reaches its deadlines and `EnableFullDuplex` through the recorder
 - `Hijack` returns a classified `Infrastructure` error if the underlying writer is not an `http.Hijacker`
 - Write/Hijack failures return classified `Transient` errors wrapping the underlying cause
 - All errors carry an error code (e.g., `http.write_failed`), family, and relevant context
-- `errors.Is(err, http.ErrNotSupported)` still works for unsupported Hijack
+- `errors.Is(err, http.ErrNotSupported)` still works for unsupported Hijack and Flush
 
 ### Security Headers Defaults
 
@@ -427,6 +429,8 @@ Invariants and policies that the library enforces.
 | `http.write_failed`           | Transient      | Yes       | Underlying ResponseWriter.Write fails                           |
 | `http.hijack_unsupported`     | Infrastructure | No        | Underlying writer doesn't implement Hijacker                    |
 | `http.hijack_failed`          | Transient      | Yes       | Underlying Hijack call fails                                    |
+| `http.flush_unsupported`      | Infrastructure | No        | No writer behind the recorder implements http.Flusher           |
+| `http.flush_failed`           | Transient      | Yes       | Underlying flush fails                                          |
 | `http.compress_write_failed`  | Transient      | Yes       | Compression writer Write fails                                  |
 | `csrf_invalid`                | Rejection      | No        | CSRF token missing, malformed, or mismatched                    |
 | `csrf_config`                 | Infrastructure | No        | CSRF configuration invalid (e.g., SameSite=None without Secure) |
