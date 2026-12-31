@@ -337,6 +337,62 @@ func ExampleNewKeyedRateLimiter() {
 	// Output: 2
 }
 
+// A sign-in handler locks an address out after three failed attempts for one
+// minute and clears the count on a successful sign-in. Where
+// KeyedRateLimiterMiddleware gates every request, the window counter is
+// bookkeeping the handler drives by hand: it decides which events count.
+// The clock is injected here so the example is deterministic; a service
+// leaves Now at nil.
+func ExampleNewKeyedWindowCounter() {
+	now := time.Unix(0, 0)
+	failures := NewKeyedWindowCounter(KeyedWindowCounterConfig{
+		Limit:  3,
+		Window: time.Minute,
+		Now:    func() time.Time { return now },
+	})
+
+	const client = "203.0.113.7"
+
+	// Before credentials are checked, a blocked address is refused outright.
+	_, blocked := failures.Blocked(client)
+	fmt.Println("blocked before any failure:", blocked)
+
+	// Each failed attempt is recorded. The attempt that uses the last unit of
+	// the budget is still answered with the credentials error; the address is
+	// blocked from the next attempt on.
+	for attempt := 1; attempt <= 3; attempt++ {
+		decision := failures.Record(client)
+		fmt.Printf("attempt %d: allowed=%v remaining=%d\n", attempt, decision.Allowed, decision.Remaining)
+	}
+
+	retryAfter, blocked := failures.Blocked(client)
+	fmt.Println("blocked:", blocked, "retry after:", retryAfter)
+
+	// A refused event on the blocked address reports the same wait.
+	decision := failures.Record(client)
+	fmt.Println("refused:", !decision.Allowed, "retry after:", decision.RetryAfter)
+
+	// Thirty seconds later the address is still blocked, for thirty seconds.
+	now = now.Add(30 * time.Second)
+
+	retryAfter, _ = failures.Blocked(client)
+	fmt.Println("30s later, retry after:", retryAfter)
+
+	// A successful sign-in clears the failures.
+	failures.Reset(client)
+	fmt.Println("after a successful sign-in, remaining:", failures.Remaining(client))
+
+	// Output:
+	// blocked before any failure: false
+	// attempt 1: allowed=true remaining=2
+	// attempt 2: allowed=true remaining=1
+	// attempt 3: allowed=true remaining=0
+	// blocked: true retry after: 1m0s
+	// refused: true retry after: 1m0s
+	// 30s later, retry after: 30s
+	// after a successful sign-in, remaining: 3
+}
+
 func ExampleKeyedRateLimiter_evictionTTL() {
 	// EvictionTTL sweeps entries idle longer than the TTL on the next
 	// admission (lazy, no background goroutine). A one-nanosecond TTL makes
