@@ -381,46 +381,47 @@ fmt.Println("request_id_logged:", strings.Contains(logs.String(), "request_id=")
 
 If the code you are about to write is in this column, the library already has it. Each symbol is in the [API table](#api).
 
-| You are about to write                              | Use instead                                                                  | Notes                                                               |
-| --------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| A writer wrapper that records the status code       | `NewResponseRecorder(w)`                                                     | Keeps `Flush`/`Hijack`/`Push`; `ResponseController` passes through  |
-| A per-request random string for inline `<script>`   | `Nonce(cfg)`, `NonceAttr(r)`, `NonceFromContext(ctx)`                        | Sets the CSP header and stores the nonce                            |
-| `http.MaxBytesReader` plus a 413 path               | `MaxBodySize(n)` or `MaxBodySizeMiddleware(cfg)`                             | No unlimited option; `0` rejects any non-empty body                 |
-| `X-Request-ID` reading and a UUID call              | `RequestID(cfg)`, `RequestIDFromContext(ctx)`                                | Propagates an incoming ID or generates a time-ordered one           |
-| `defer recover()` in a handler                      | `Recovery(logger)`                                                           | Logs the stack and returns 500; re-panics `http.ErrAbortHandler`    |
-| A goroutine that reads a header and closes the body | `Timeout(d)`                                                                 | Sets a context deadline; the handler must honor it                  |
-| A response-recording logging middleware             | `Logging(logger)`                                                            | Method, path, status, duration, client IP, `request_id`             |
-| `gzip.NewWriter` in a handler                       | `Compression(cfg)`                                                           | Negotiates `Accept-Encoding`, skips small and incompressible bodies |
-| A `gzip.NewReader` around `r.Body`                  | `Decompression(cfg)`                                                         | With a decompression-bomb limit (16 MiB by default)                 |
-| `strconv.ParseUint(r.URL.Query().Get(...))`         | `ParseUintQuery(r, key)`                                                     | Returns `0` on a missing, empty or invalid value                    |
-| An `X-CSRF-Token` header check for HTMX             | `CSRFResponseHeaderMiddleware`, `CSRFTokenHXHeaders`, `TranslateCSRFHeaders` | Pairs with `CSRFMiddleware`                                         |
-| A test helper that asserts CORS or 429 behavior     | `httpspec.Run(t, handler)` and the `httpspec.Expect*` checks                 | Runs the standard HTTP specs as subtests                            |
-| `Access-Control-Allow-*` lines in a handler         | `CORS(cfg)`                                                                  | Answers preflights; validates the config                            |
-| A `x/time/rate` map keyed by IP                     | `KeyedRateLimiterMiddleware(cfg)`                                            | Per-key budget, `Retry-After`, `MaxKeys` and `TTL` eviction         |
-| `w.Header().Set("X-Frame-Options", ...)`            | `SecurityHeaders(cfg)`                                                       | `nosniff`, frame options, referrer policy, HSTS, CSP                |
-| Timing logs around a handler section                | `servertiming.MeasureServerTiming(ctx, name)`                                | The `server_timing` module; W3C `Server-Timing` header              |
-| A `/health` handler with a JSON body                | `RegisterHealth(mux)`, `ReadyHandlerWithProbe(fn)`                           | `/health`, `/health/live`, `/health/ready`                          |
-| `http.Server` shutdown plumbing                     | `NewServer(cfg, handler)`, `srv.Shutdown(ctx)`                               | Graceful drain; `NewServerListener` for a listener you bind         |
-| A switch over `Accept-Language`                     | `Language(cfg)`                                                              | Declared spellings preserved; `Content-Language` and `Vary` set     |
-| A hand-maintained route list for humans             | `endpoints.NewRegistry()`, `endpoints.Register(mux, registry)`               | The `endpoints` module; a `GET /endpoints` listing                  |
+| You are about to write                               | Use instead                                                                  | Notes                                                               |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| A writer wrapper that records the status code        | `NewResponseRecorder(w)`                                                     | Keeps `Flush`/`Hijack`/`Push`; `ResponseController` passes through  |
+| A per-request random string for inline `<script>`    | `Nonce(cfg)`, `NonceAttr(r)`, `NonceFromContext(ctx)`                        | Sets the CSP header and stores the nonce                            |
+| `http.MaxBytesReader` plus a 413 path                | `MaxBodySize(n)` or `MaxBodySizeMiddleware(cfg)`                             | No unlimited option; `0` rejects any non-empty body                 |
+| `X-Request-ID` reading and a UUID call               | `RequestID(cfg)`, `RequestIDFromContext(ctx)`                                | Propagates an incoming ID or generates a time-ordered one           |
+| `defer recover()` in a handler                       | `Recovery(logger)`                                                           | Logs the stack and returns 500; re-panics `http.ErrAbortHandler`    |
+| A goroutine that reads a header and closes the body  | `Timeout(d)`                                                                 | Sets a context deadline; the handler must honor it                  |
+| A response-recording logging middleware              | `Logging(logger)`                                                            | Method, path, status, duration, client IP, `request_id`             |
+| `gzip.NewWriter` in a handler                        | `Compression(cfg)`                                                           | Negotiates `Accept-Encoding`, skips small and incompressible bodies |
+| A `gzip.NewReader` around `r.Body`                   | `Decompression(cfg)`                                                         | With a decompression-bomb limit (16 MiB by default)                 |
+| `strconv.ParseUint(r.URL.Query().Get(...))`          | `ParseUintQuery(r, key)`                                                     | Returns `0` on a missing, empty or invalid value                    |
+| An `X-CSRF-Token` header check for HTMX              | `CSRFResponseHeaderMiddleware`, `CSRFTokenHXHeaders`, `TranslateCSRFHeaders` | Pairs with `CSRFMiddleware`                                         |
+| A test helper that asserts CORS or 429 behavior      | `httpspec.Run(t, handler)` and the `httpspec.Expect*` checks                 | Runs the standard HTTP specs as subtests                            |
+| `Access-Control-Allow-*` lines in a handler          | `CORS(cfg)`                                                                  | Answers preflights; validates the config                            |
+| A `x/time/rate` map keyed by IP                      | `KeyedRateLimiterMiddleware(cfg)`                                            | Per-key budget, `Retry-After`, `MaxKeys` and `TTL` eviction         |
+| A login-failure or one-time-code-send counter per IP | `NewKeyedWindowCounter(cfg)`                                                 | Counts the events you choose; peeks the budget; resets on success   |
+| `w.Header().Set("X-Frame-Options", ...)`             | `SecurityHeaders(cfg)`                                                       | `nosniff`, frame options, referrer policy, HSTS, CSP                |
+| Timing logs around a handler section                 | `servertiming.MeasureServerTiming(ctx, name)`                                | The `server_timing` module; W3C `Server-Timing` header              |
+| A `/health` handler with a JSON body                 | `RegisterHealth(mux)`, `ReadyHandlerWithProbe(fn)`                           | `/health`, `/health/live`, `/health/ready`                          |
+| `http.Server` shutdown plumbing                      | `NewServer(cfg, handler)`, `srv.Shutdown(ctx)`                               | Graceful drain; `NewServerListener` for a listener you bind         |
+| A switch over `Accept-Language`                      | `Language(cfg)`                                                              | Declared spellings preserved; `Content-Language` and `Vary` set     |
+| A hand-maintained route list for humans              | `endpoints.NewRegistry()`, `endpoints.Register(mux, registry)`               | The `endpoints` module; a `GET /endpoints` listing                  |
 
 ## Not included
 
 These are asked for often and deliberately absent. The pointer names what to reach for.
 
-| Not in httputil                                              | Use instead                                                                                                                         |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Client-side helpers (`http.Client`, `RoundTripper`, retries) | `net/http` itself; httputil is server-side only                                                                                     |
-| Basic-auth or bearer-token gates, lockout                    | Your auth library or framework; `CSRFMiddleware` covers request forgery, not authentication                                         |
-| A JSON response writer, `Accept` negotiation                 | `encoding/json`; `endpoints` negotiates only its own listing; the [Huma integration](#framework-integration) shows an API framework |
-| Per-route `Timeout`                                          | Wrap the route's handler with `Timeout(d)` before registering it; `Timeout` is an ordinary middleware                               |
-| Aggregated health checks                                     | [go-health](https://github.com/LarsArtmann/go-health); see the [guide](docs/integrations/go-health.md)                              |
-| CSP Report-Only headers                                      | `SecurityHeadersConfig.Custom`; see [ROADMAP](ROADMAP.md)                                                                           |
-| HSTS that switches on with TLS                               | Set `StrictTransportSecurity` yourself when you serve TLS; see [Security Headers](#security-headers)                                |
-| Metrics backends                                             | Implement `MetricsRecorder`; the [Prometheus example](docs/integrations/prometheus-metrics.md) shows one                            |
-| Log backends other than `log/slog`                           | an `slog.Handler` bridge for your logger; every constructor takes a `*slog.Logger`                                                  |
-| Brotli and zstd encoders                                     | Plug them in through `WriterFactory`; see [Compression Extensibility](#compression-extensibility)                                   |
-| ETag generation                                              | [go-etag](https://github.com/Larsartmann/go-etag): `etag.New(cfg)` composes with `Chain`                                            |
+| Not in httputil                                              | Use instead                                                                                                                                                    |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client-side helpers (`http.Client`, `RoundTripper`, retries) | `net/http` itself; httputil is server-side only                                                                                                                |
+| Basic-auth or bearer-token gates, lockout policy             | Your auth library or framework; `NewKeyedWindowCounter` is the counting primitive a lockout needs, `CSRFMiddleware` covers request forgery, not authentication |
+| A JSON response writer, `Accept` negotiation                 | `encoding/json`; `endpoints` negotiates only its own listing; the [Huma integration](#framework-integration) shows an API framework                            |
+| Per-route `Timeout`                                          | Wrap the route's handler with `Timeout(d)` before registering it; `Timeout` is an ordinary middleware                                                          |
+| Aggregated health checks                                     | [go-health](https://github.com/LarsArtmann/go-health); see the [guide](docs/integrations/go-health.md)                                                         |
+| CSP Report-Only headers                                      | `SecurityHeadersConfig.Custom`; see [ROADMAP](ROADMAP.md)                                                                                                      |
+| HSTS that switches on with TLS                               | Set `StrictTransportSecurity` yourself when you serve TLS; see [Security Headers](#security-headers)                                                           |
+| Metrics backends                                             | Implement `MetricsRecorder`; the [Prometheus example](docs/integrations/prometheus-metrics.md) shows one                                                       |
+| Log backends other than `log/slog`                           | an `slog.Handler` bridge for your logger; every constructor takes a `*slog.Logger`                                                                             |
+| Brotli and zstd encoders                                     | Plug them in through `WriterFactory`; see [Compression Extensibility](#compression-extensibility)                                                              |
+| ETag generation                                              | [go-etag](https://github.com/Larsartmann/go-etag): `etag.New(cfg)` composes with `Chain`                                                                       |
 
 ## Features
 
@@ -967,6 +968,42 @@ cfg.KeyExtractor = extractor
 
 `ParseTrustedProxies(nil)` builds the same value with the loopback-only default (local proxies and tests work with zero config); the returned `TrustedProxySet` also exposes `ClientIP(r)` and `Contains(ip)` for non-rate-limit consumers (vote guards, logging).
 
+#### Counting failures instead of requests
+
+`KeyedRateLimiterMiddleware` gates every request. A sign-in lockout or a one-time-code send budget counts a subset of events and decides afterwards, and that is what `KeyedWindowCounter` is for: the handler records failures itself, peeks the budget before attempting, and resets on success.
+
+```go
+failures := httputil.NewKeyedWindowCounter(httputil.KeyedWindowCounterConfig{
+    Limit:  3,
+    Window: time.Minute,
+})
+
+func signIn(w http.ResponseWriter, r *http.Request) {
+    key := clientAddress(r)
+    if retryAfter, blocked := failures.Blocked(key); blocked {
+        w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retryAfter.Seconds()))))
+        http.Error(w, "too many failed sign-ins", http.StatusTooManyRequests)
+
+        return
+    }
+
+    if !credentialsValid(r) {
+        decision := failures.Record(key)
+        // The attempt that uses the last unit of the budget is still allowed
+        // (decision.Allowed, decision.Remaining == 0): it gets the 401, the
+        // next attempt gets the 429 above.
+        http.Error(w, "invalid credentials", http.StatusUnauthorized)
+
+        return
+    }
+
+    failures.Reset(key) // a successful sign-in clears earlier failures
+    serveDashboard(w, r)
+}
+```
+
+A window starts at a key's first recorded event and the budget returns in full when it expires; a refused event leaves the count and the window unchanged. Keys are plain strings, so the handler decides what a key is (the example keys on the socket address, not on the spoofable `X-Forwarded-For`). `Remaining(key)` is the read-only counterpart for a "sends left" display. There is no `TTL`: an expired window carries no state, so expiry is the only eviction, lazy, when a key starts a new window. `MaxKeys` caps the table and drops the window closest to expiry. The runnable version is `ExampleNewKeyedWindowCounter`.
+
 ### Content Language Negotiation
 
 Negotiates the response language from `Accept-Language` (or a query param, cookie, or URL path prefix) against the app's supported tags, then stamps `Content-Language` and `Vary: Accept-Language` and exposes the served tag to handlers via the request context:
@@ -996,29 +1033,29 @@ handler := httputil.Chain(
 
 `ResponseRecorder`, `compressWriter`, and `CSRFMiddleware` errors are classified with behavioral families via [go-error-family](https://github.com/larsartmann/go-error-family):
 
-| Source       | Error Code                                  | Family         | Retryable | When                                                                                                          |
-| ------------ | ------------------------------------------- | -------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
-| `Write`      | `http.write_failed`                         | Transient      | Yes       | Underlying ResponseWriter.Write fails                                                                         |
-| `Hijack`     | `http.hijack_unsupported`                   | Infrastructure | No        | Underlying writer doesn't implement Hijacker                                                                  |
-| `Hijack`     | `http.hijack_failed`                        | Transient      | Yes       | Underlying Hijack call fails                                                                                  |
-| `Push`       | `http.push_unsupported`                     | Infrastructure | No        | Underlying writer doesn't implement `http.Pusher` (HTTP/1, httptest recorders)                                |
-| `Push`       | `http.push_failed`                          | Transient      | Yes       | Underlying Push call fails (stream reset, connection going away)                                              |
-| `FlushError` | `http.flush_unsupported`                    | Infrastructure | No        | No writer behind `ResponseRecorder` implements `http.Flusher`                                                 |
-| `FlushError` | `http.flush_failed`                         | Transient      | Yes       | Underlying flush fails (client disconnected)                                                                  |
-| `Compress`   | `http.compress_write_failed`                | Transient      | Yes       | Compression writer Write/Close fails                                                                          |
-| `CSRF`       | `csrf_invalid`                              | Rejection      | No        | CSRF token missing, malformed, or mismatched                                                                  |
-| `CSRF`       | `csrf.origin_attestation_conflict`          | Rejection      | No        | `Sec-Fetch-Site: same-origin` attestation contradicted by a cross-origin `Origin` header (forged attestation) |
-| `CSRF`       | `csrf_config`                               | Infrastructure | No        | CSRF configuration invalid                                                                                    |
-| `CSRF`       | `csrf.max_age_negative`                     | Rejection      | No        | CSRFConfig.MaxAge is negative                                                                                 |
-| `CSRF`       | `csrf.trusted_origin_invalid`               | Rejection      | No        | TrustedOrigins entry is not a usable scheme://host origin                                                     |
-| `CORS`       | `cors.methods_empty`                        | Rejection      | No        | CORSConfig.AllowedMethods is empty                                                                            |
-| `CORS`       | `cors.credentials_with_wildcard_origin`     | Rejection      | No        | AllowCredentials=true with a "*" entry in AllowedOrigins                                                      |
-| `Language`   | `language.*`                                | Rejection      | No        | LanguageConfig invalid (empty tags, invalid tag charset, unsupported default, nil extractor)                  |
-| `Compress`   | `compression.incompressible_prefix_invalid` | Rejection      | No        | IncompressibleTypes entry is empty or lacks a slash                                                           |
-| `Compress`   | `compression.absent_encoding_invalid`       | Rejection      | No        | AbsentEncoding is not a known AbsentEncodingPolicy constant                                                   |
-| `Decompress` | `decompression.encoding_unrecognized`       | Rejection      | No        | Encodings entry other than gzip/deflate                                                                       |
-| `Decompress` | `decompression.encoding_duplicate`          | Rejection      | No        | Same encoding listed twice                                                                                    |
-| `Ratelimit`  | `ratelimit.*`                               | Rejection      | No        | KeyedRateLimiterConfig invalid (zero limit/window, negative TTL, Burst above math.MaxInt32)                   |
+| Source       | Error Code                                  | Family         | Retryable | When                                                                                                                             |
+| ------------ | ------------------------------------------- | -------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `Write`      | `http.write_failed`                         | Transient      | Yes       | Underlying ResponseWriter.Write fails                                                                                            |
+| `Hijack`     | `http.hijack_unsupported`                   | Infrastructure | No        | Underlying writer doesn't implement Hijacker                                                                                     |
+| `Hijack`     | `http.hijack_failed`                        | Transient      | Yes       | Underlying Hijack call fails                                                                                                     |
+| `Push`       | `http.push_unsupported`                     | Infrastructure | No        | Underlying writer doesn't implement `http.Pusher` (HTTP/1, httptest recorders)                                                   |
+| `Push`       | `http.push_failed`                          | Transient      | Yes       | Underlying Push call fails (stream reset, connection going away)                                                                 |
+| `FlushError` | `http.flush_unsupported`                    | Infrastructure | No        | No writer behind `ResponseRecorder` implements `http.Flusher`                                                                    |
+| `FlushError` | `http.flush_failed`                         | Transient      | Yes       | Underlying flush fails (client disconnected)                                                                                     |
+| `Compress`   | `http.compress_write_failed`                | Transient      | Yes       | Compression writer Write/Close fails                                                                                             |
+| `CSRF`       | `csrf_invalid`                              | Rejection      | No        | CSRF token missing, malformed, or mismatched                                                                                     |
+| `CSRF`       | `csrf.origin_attestation_conflict`          | Rejection      | No        | `Sec-Fetch-Site: same-origin` attestation contradicted by a cross-origin `Origin` header (forged attestation)                    |
+| `CSRF`       | `csrf_config`                               | Infrastructure | No        | CSRF configuration invalid                                                                                                       |
+| `CSRF`       | `csrf.max_age_negative`                     | Rejection      | No        | CSRFConfig.MaxAge is negative                                                                                                    |
+| `CSRF`       | `csrf.trusted_origin_invalid`               | Rejection      | No        | TrustedOrigins entry is not a usable scheme://host origin                                                                        |
+| `CORS`       | `cors.methods_empty`                        | Rejection      | No        | CORSConfig.AllowedMethods is empty                                                                                               |
+| `CORS`       | `cors.credentials_with_wildcard_origin`     | Rejection      | No        | AllowCredentials=true with a "*" entry in AllowedOrigins                                                                         |
+| `Language`   | `language.*`                                | Rejection      | No        | LanguageConfig invalid (empty tags, invalid tag charset, unsupported default, nil extractor)                                     |
+| `Compress`   | `compression.incompressible_prefix_invalid` | Rejection      | No        | IncompressibleTypes entry is empty or lacks a slash                                                                              |
+| `Compress`   | `compression.absent_encoding_invalid`       | Rejection      | No        | AbsentEncoding is not a known AbsentEncodingPolicy constant                                                                      |
+| `Decompress` | `decompression.encoding_unrecognized`       | Rejection      | No        | Encodings entry other than gzip/deflate                                                                                          |
+| `Decompress` | `decompression.encoding_duplicate`          | Rejection      | No        | Same encoding listed twice                                                                                                       |
+| `Ratelimit`  | `ratelimit.*`                               | Rejection      | No        | KeyedRateLimiterConfig or KeyedWindowCounterConfig invalid (zero limit/window, negative TTL, Burst or Limit above math.MaxInt32) |
 
 Call `RegisterErrorClassifications()` at startup to enable classification of stdlib HTTP errors and register error message templates.
 
@@ -1034,7 +1071,7 @@ The [CHANGELOG](CHANGELOG.md) has every entry. What matters when you upgrade an 
 | v1.8.0     | The `apidiff` gate that freezes the v1 API; `Nonce` logs a double-CSP writer                                                                                                                                                |
 | v1.9.0     | `http.Pusher` delegation through the writer wrappers; `KeyedRateLimiterConfig.Now` clock seam; CSRF treats `QUERY` as safe; Compression keeps Content-Type sniffing                                                         |
 | endpoints  | The `endpoints` sub-module (`v0.1.0`, 2026-11-06): route registration plus a `GET /endpoints` listing                                                                                                                       |
-| Unreleased | CI toolchain pins at go1.27.4 (GO-2026-6859, relevant to `MaxBodySize`); the `endpoints` listing honors every `Accept` header line; `ResponseRecorder` is transparent to `http.ResponseController` (`Unwrap`, `FlushError`) |
+| Unreleased | CI toolchain pins at go1.27.4 (GO-2026-6859, relevant to `MaxBodySize`); the `endpoints` listing honors every `Accept` header line; `ResponseRecorder` is transparent to `http.ResponseController` (`Unwrap`, `FlushError`); `KeyedWindowCounter` counts failures or sends per key with peek and reset |
 
 Removed earlier: `TokenBucketLimiter` and `RateLimit()` left in v1.1.0 (see the [migration guide](docs/migrating-to-keyed-rate-limiter.md)); the `ETag()` adapter left in v1.1.0, use `etag.New` from go-etag. The [v1 migration guide](docs/migrating-to-v1.2.md) covers the move to v1.
 
@@ -1087,6 +1124,7 @@ Further reading: [benchmarks](docs/benchmarks.md), [the v1 stability contract](d
 | `WithLanguage`                      | `func(context.Context, string) context.Context`                                        | Store a negotiated tag in a context                                           | [Language](#content-language-negotiation)           |
 | NewKeyedRateLimiter                 | `func(KeyedRateLimiterConfig) *KeyedRateLimiter`                                       | Rate limiter with monitoring API                                              | [Rate limiting](#rate-limiting)                     |
 | DefaultKeyedRateLimiterConfig       | `func() KeyedRateLimiterConfig`                                                        | Default per-key rate limit config                                             | [Rate limiting](#rate-limiting)                     |
+| NewKeyedWindowCounter               | `func(KeyedWindowCounterConfig) *KeyedWindowCounter`                                   | Per-key event counting in fixed windows, with peek and reset                  | [Rate limiting](#rate-limiting)                     |
 | KeyExtractorFromTrustedClientIP     | `func([]string) (KeyExtractor, error)`                                                 | Client-IP keying gated by trusted-proxy CIDRs                                 | [Reverse proxy](docs/integrations/reverse-proxy.md) |
 | `KeyExtractorFromRemoteAddr`        | `func() KeyExtractor`                                                                  | Rate-limit key from `RemoteAddr`, ignoring proxy headers                      | [Reverse proxy](docs/integrations/reverse-proxy.md) |
 | ParseTrustedProxies                 | `func([]string) (TrustedProxySet, error)`                                              | Parsed, immutable trusted-proxy set (`.ClientIP`/`.Contains`/`.KeyExtractor`) | [Reverse proxy](docs/integrations/reverse-proxy.md) |
@@ -1205,6 +1243,25 @@ Further reading: [benchmarks](docs/benchmarks.md), [the v1 stability contract](d
 | `OnRejected`       | `func(*http.Request, string)` | `nil`                        | Callback when rejected (receives retryAfter)                                                                                  |
 | `RejectionHandler` | `func(w, r, retryAfter)`      | `nil` (429 + Retry-After)    | Custom handler for rejected requests                                                                                          |
 | `Now`              | `func() time.Time`            | `nil` (= `time.Now`)         | Injected clock: controls refill, last-use stamps, and TTL eviction — tests advance time deterministically instead of sleeping |
+
+### `KeyedWindowCounterConfig` fields
+
+| Field     | Type             | Default              | Description                                                                                              |
+| --------- | ---------------- | -------------------- | -------------------------------------------------------------------------------------------------------- |
+| `Limit`   | `uint`           | `100`                | Maximum events counted per `Window` per key; above `math.MaxInt32` is logged and clamped                  |
+| `Window`  | `time.Duration`  | `1m`                 | Fixed period a count lives in, anchored at the key's first recorded event; the budget returns in full     |
+| `MaxKeys` | `uint`           | `0` (unbounded)      | Caps tracked keys; at capacity the window closest to expiry is evicted                                   |
+| `Now`     | `func() time.Time` | `nil` (= `time.Now`) | Injected clock: anchors windows, decides expiry, drives the lazy sweep — tests advance time deterministically |
+
+### `KeyedWindowCounter` methods
+
+| Method          | Returns                        | Description                                                                                                                     |
+| --------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `Record(key)`   | `CountDecision`                | Count one event: `Allowed`, `Remaining` (0 also for the event that uses the last unit), `RetryAfter` when refused             |
+| `Remaining(key)`| `int`                          | Events the key may still record; the full `Limit` with no live window; records nothing                                       |
+| `Blocked(key)`  | `(time.Duration, bool)`        | Whether the window is exhausted, and how long until it expires; records nothing                                              |
+| `Reset(key)`    | —                              | Discard the key's window, so the next event starts fresh with the full budget                                                |
+| `ActiveKeys()`  | `int`                          | Tracked keys, including expired windows not yet swept                                                                       |
 
 ### `CSRFConfig` fields
 
@@ -1421,6 +1478,7 @@ Each row is a misconfiguration found in real consumers (the [consumer lint filin
 | Proxy headers are attacker-controlled     | `ClientIP` trusts `X-Forwarded-For` and `X-Real-IP` blindly; for keys or security decisions use `ParseTrustedProxies(cidrs).ClientIP(r)`                  | [Client IP Extraction](#client-ip-extraction)                 |
 | Limiter key spoofing                      | Key on `KeyExtractorFromTrustedClientIP(cidrs)` when a proxy sits in front; `KeyExtractorFromClientIP` reads spoofable headers                            | [Rate Limiting](#rate-limiting)                               |
 | Limiter memory growth                     | Set `MaxKeys` and `TTL` on `KeyedRateLimiterConfig`; without them the key table grows with every distinct client                                          | [Rate Limiting](#rate-limiting)                               |
+| Login and one-time-code throttling       | `NewKeyedWindowCounter` gives the count, the peek and the reset; the 401-vs-429 decision stays in the handler                                            | [Rate Limiting](#rate-limiting)                               |
 | Nonce placement and caching               | `Nonce` inside `SecurityHeaders`; nonce-bearing responses get `Cache-Control: no-store`                                                                   | [CSP Nonce](#csp-nonce)                                       |
 | Streamed responses and timeouts           | No `Timeout` on SSE or long-lived routes; `DefaultServerConfig()` sets `WriteTimeout` to 30s, so set it to `0` on a server that streams                   | [Streaming guide](docs/integrations/streaming.md)             |
 | Header timeouts                           | Keep `ReadHeaderTimeout` non-zero on anything reachable from the internet; `DefaultServerConfig()` sets it                                                | [`ServerConfig` fields](#serverconfig-fields)                 |
