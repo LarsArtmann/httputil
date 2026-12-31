@@ -59,6 +59,9 @@ var allHTTputilErrorCodes = []Code{
 	codeRatelimitKeyedTTLNegative,
 	codeRatelimitKeyedBurstTooLarge,
 	codeRatelimitTrustedProxyCIDRInvalid,
+	codeRatelimitWindowLimitZero,
+	codeRatelimitWindowDurationZero,
+	codeRatelimitWindowLimitTooLarge,
 
 	codeMaxBodySizeNegative,
 

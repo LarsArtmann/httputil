@@ -374,6 +374,24 @@ var errorTemplates = map[string]errorfamily.MessageTemplate{
 		Fix:    "Correct the entry to CIDR notation such as 10.0.0.0/8, or a bare IP such as 10.0.0.1.",
 		WayOut: "ParseTrustedProxies(nil) falls back to the loopback-only default set.",
 	},
+	string(codeRatelimitWindowLimitZero): {
+		What:   "Window counter limit is not positive",
+		Why:    "KeyedWindowCounterConfig.Limit is zero; a limit of zero events would refuse everything.",
+		Fix:    "Set Limit to a positive number of events per Window.",
+		WayOut: "Leave Limit at zero in the constructor call to default it to 100 per window.",
+	},
+	string(codeRatelimitWindowDurationZero): {
+		What:   "Window counter window is not positive",
+		Why:    "KeyedWindowCounterConfig.Window is {window}; a window must be a positive duration.",
+		Fix:    "Set Window to a positive duration such as time.Minute.",
+		WayOut: "Leave Window at zero in the constructor call to default it to one minute.",
+	},
+	string(codeRatelimitWindowLimitTooLarge): {
+		What:   "Window counter limit exceeds the platform integer range",
+		Why:    "KeyedWindowCounterConfig.Limit is {limit}; the remaining budget is reported as a signed int, and values above math.MaxInt32 overflow on 32-bit platforms.",
+		Fix:    "Set Limit to at most math.MaxInt32 (2147483647).",
+		WayOut: "The constructor clamps a larger limit to math.MaxInt32 and logs the config error.",
+	},
 	// Per-middleware config.
 	string(codeMaxBodySizeNegative): {
 		What:   "Request body size limit is negative",
