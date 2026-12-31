@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **HTTP/2 server push behind `Compression` is now pinned by a test that crosses the wrapper** (test-only; no production code changed) — `TestChain_Compression_PreservesPusher` sent no `Accept-Encoding`, so `Compression` took its identity short-circuit and the handler pushed through the raw recorder; `responseWrapper.Push` could return `nil` without delegating and the whole suite stayed green (found by a coverage read on 2026-12-31: the method sat at 0.0%). The test now asserts the handler sees a `*compressWriter`, and `TestResponseWrapper_PushDelegatesTargetAndOptions` pins the delegation itself. Two more untested arms closed the same way: the 1xx and 304 arms of the no-sniff guard `bodyAllowedForStatus` (60.0% → 100%), and the token-bucket constructor's zero-value defaults, which had no execution-probe test until the shared `fillRateDefaults` helper made one necessary.
 - **The `httputil` agent skill now loads** — `v1.9.1` shipped
   [.agents/skills/httputil/SKILL.md](.agents/skills/httputil/SKILL.md) with a
   frontmatter that is not valid YAML: the description held `": "` ("consumer
