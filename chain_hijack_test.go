@@ -74,6 +74,10 @@ func TestChain_Compression_PreservesPusher(t *testing.T) {
 	t.Parallel()
 
 	inner := http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		if _, wrapped := rw.(*compressWriter); !wrapped {
+			t.Fatalf("ResponseWriter is %T, want *compressWriter (the wrapper under test)", rw)
+		}
+
 		pusher, ok := rw.(http.Pusher)
 		if !ok {
 			t.Fatal("ResponseWriter does not implement http.Pusher")
@@ -85,11 +89,13 @@ func TestChain_Compression_PreservesPusher(t *testing.T) {
 	})
 
 	rec := newPushRecorder()
+	req := newTestRequest(http.MethodGet, "/", "")
+	// A negotiable encoding keeps the compressed writer in the chain: without
+	// it Compression takes the identity short-circuit and the handler would
+	// push through the raw recorder, not through the wrapper named above.
+	req.Header.Set("Accept-Encoding", "gzip")
 
-	Compression(DefaultCompressionConfig())(inner).ServeHTTP(
-		rec,
-		newTestRequest(http.MethodGet, "/", ""),
-	)
+	Compression(DefaultCompressionConfig())(inner).ServeHTTP(rec, req)
 
 	if rec.pushedTarget != "/app.css" {
 		t.Errorf("pushedTarget = %q, want %q", rec.pushedTarget, "/app.css")
