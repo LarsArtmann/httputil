@@ -383,7 +383,7 @@ If the code you are about to write is in this column, the library already has it
 
 | You are about to write                              | Use instead                                                                  | Notes                                                               |
 | --------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| A writer wrapper that records the status code       | `NewResponseRecorder(w)`                                                     | Keeps `Flush`, `Hijack` and `Push`; `http.ResponseController` reaches the wrapped writer |
+| A writer wrapper that records the status code       | `NewResponseRecorder(w)`                                                     | Keeps `Flush`/`Hijack`/`Push`; `ResponseController` passes through  |
 | A per-request random string for inline `<script>`   | `Nonce(cfg)`, `NonceAttr(r)`, `NonceFromContext(ctx)`                        | Sets the CSP header and stores the nonce                            |
 | `http.MaxBytesReader` plus a 413 path               | `MaxBodySize(n)` or `MaxBodySizeMiddleware(cfg)`                             | No unlimited option; `0` rejects any non-empty body                 |
 | `X-Request-ID` reading and a UUID call              | `RequestID(cfg)`, `RequestIDFromContext(ctx)`                                | Propagates an incoming ID or generates a time-ordered one           |
@@ -1002,9 +1002,9 @@ handler := httputil.Chain(
 | `Hijack`     | `http.hijack_unsupported`                   | Infrastructure | No        | Underlying writer doesn't implement Hijacker                                                                  |
 | `Hijack`     | `http.hijack_failed`                        | Transient      | Yes       | Underlying Hijack call fails                                                                                  |
 | `Push`       | `http.push_unsupported`                     | Infrastructure | No        | Underlying writer doesn't implement `http.Pusher` (HTTP/1, httptest recorders)                                |
-| `Push`       | `http.push_failed`                         | Transient      | Yes       | Underlying Push call fails (stream reset, connection going away)                                              |
-| `FlushError`| `http.flush_unsupported`                    | Infrastructure | No        | No writer behind `ResponseRecorder` implements `http.Flusher`                                                  |
-| `FlushError`| `http.flush_failed`                         | Transient      | Yes       | Underlying flush fails (client disconnected)                                                                   |
+| `Push`       | `http.push_failed`                          | Transient      | Yes       | Underlying Push call fails (stream reset, connection going away)                                              |
+| `FlushError` | `http.flush_unsupported`                    | Infrastructure | No        | No writer behind `ResponseRecorder` implements `http.Flusher`                                                 |
+| `FlushError` | `http.flush_failed`                         | Transient      | Yes       | Underlying flush fails (client disconnected)                                                                  |
 | `Compress`   | `http.compress_write_failed`                | Transient      | Yes       | Compression writer Write/Close fails                                                                          |
 | `CSRF`       | `csrf_invalid`                              | Rejection      | No        | CSRF token missing, malformed, or mismatched                                                                  |
 | `CSRF`       | `csrf.origin_attestation_conflict`          | Rejection      | No        | `Sec-Fetch-Site: same-origin` attestation contradicted by a cross-origin `Origin` header (forged attestation) |
@@ -1028,12 +1028,12 @@ Conditional-request outcomes have upstream classification guidance in [go-error-
 
 The [CHANGELOG](CHANGELOG.md) has every entry. What matters when you upgrade an older pin:
 
-| Since      | What you get                                                                                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| v1.7.0     | `NewServerListener` to serve a listener you bound yourself; `Shutdown` before `Start` is a no-op; no filesystem `replace` in the published `go.mod`                 |
-| v1.8.0     | The `apidiff` gate that freezes the v1 API; `Nonce` logs a double-CSP writer                                                                                        |
-| v1.9.0     | `http.Pusher` delegation through the writer wrappers; `KeyedRateLimiterConfig.Now` clock seam; CSRF treats `QUERY` as safe; Compression keeps Content-Type sniffing |
-| endpoints  | The `endpoints` sub-module (`v0.1.0`, 2026-11-06): route registration plus a `GET /endpoints` listing                                                               |
+| Since      | What you get                                                                                                                                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v1.7.0     | `NewServerListener` to serve a listener you bound yourself; `Shutdown` before `Start` is a no-op; no filesystem `replace` in the published `go.mod`                                                                         |
+| v1.8.0     | The `apidiff` gate that freezes the v1 API; `Nonce` logs a double-CSP writer                                                                                                                                                |
+| v1.9.0     | `http.Pusher` delegation through the writer wrappers; `KeyedRateLimiterConfig.Now` clock seam; CSRF treats `QUERY` as safe; Compression keeps Content-Type sniffing                                                         |
+| endpoints  | The `endpoints` sub-module (`v0.1.0`, 2026-11-06): route registration plus a `GET /endpoints` listing                                                                                                                       |
 | Unreleased | CI toolchain pins at go1.27.4 (GO-2026-6859, relevant to `MaxBodySize`); the `endpoints` listing honors every `Accept` header line; `ResponseRecorder` is transparent to `http.ResponseController` (`Unwrap`, `FlushError`) |
 
 Removed earlier: `TokenBucketLimiter` and `RateLimit()` left in v1.1.0 (see the [migration guide](docs/migrating-to-keyed-rate-limiter.md)); the `ETag()` adapter left in v1.1.0, use `etag.New` from go-etag. The [v1 migration guide](docs/migrating-to-v1.2.md) covers the move to v1.
@@ -1162,18 +1162,18 @@ Further reading: [benchmarks](docs/benchmarks.md), [the v1 stability contract](d
 
 ### `ResponseRecorder` methods
 
-| Method                            | Returns                                | Description                                                                                                       |
-| --------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `Status()`                        | `int`                                  | Captured status code (0 if `WriteHeader` not called)                                                              |
-| `WroteHeader()`                   | `bool`                                 | Whether `WriteHeader` was called                                                                                  |
-| `HeaderSnapshot()`                | `http.Header`                          | Isolated copy of response headers                                                                                 |
-| `WriteHeader(int)`                | —                                      | Capture status and delegate                                                                                       |
-| `Write([]byte)`                   | `(int, error)`                         | Write body, implicitly set 200                                                                                    |
-| `Flush()`                         | —                                      | Delegate if underlying writer supports `http.Flusher`; the outcome is discarded                                 |
+| Method                            | Returns                                | Description                                                                                                                      |
+| --------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `Status()`                        | `int`                                  | Captured status code (0 if `WriteHeader` not called)                                                                             |
+| `WroteHeader()`                   | `bool`                                 | Whether `WriteHeader` was called                                                                                                 |
+| `HeaderSnapshot()`                | `http.Header`                          | Isolated copy of response headers                                                                                                |
+| `WriteHeader(int)`                | —                                      | Capture status and delegate                                                                                                      |
+| `Write([]byte)`                   | `(int, error)`                         | Write body, implicitly set 200                                                                                                   |
+| `Flush()`                         | —                                      | Delegate if underlying writer supports `http.Flusher`; the outcome is discarded                                                  |
 | `FlushError()`                    | `error`                                | Flush through the wrapped chain and report the failure: `http.flush_failed` (Transient), `http.flush_unsupported` (no `Flusher`) |
-| `Hijack()`                        | `(net.Conn, *bufio.ReadWriter, error)` | Delegate if underlying writer supports `http.Hijacker`                                                            |
-| `Push(string, *http.PushOptions)` | `error`                                | Delegate an HTTP/2 server push; classified `http.push_unsupported` when the underlying writer lacks `http.Pusher` |
-| `Unwrap()`                        | `http.ResponseWriter`                  | Expose the wrapped writer, so `http.ResponseController` reaches its deadlines and `EnableFullDuplex`              |
+| `Hijack()`                        | `(net.Conn, *bufio.ReadWriter, error)` | Delegate if underlying writer supports `http.Hijacker`                                                                           |
+| `Push(string, *http.PushOptions)` | `error`                                | Delegate an HTTP/2 server push; classified `http.push_unsupported` when the underlying writer lacks `http.Pusher`                |
+| `Unwrap()`                        | `http.ResponseWriter`                  | Expose the wrapped writer, so `http.ResponseController` reaches its deadlines and `EnableFullDuplex`                             |
 
 ### `CompressionConfig` fields
 
