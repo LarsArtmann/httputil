@@ -40,7 +40,7 @@ The library has these bounded contexts, each with a distinct vocabulary and resp
 | Logging              | Structured request/response logging                                                                                                                                   | `Logging`                                    |
 | Server Lifecycle     | HTTP server start, graceful shutdown, and configuration                                                                                                               | `ServerConfig`, `Server`                     |
 | Health               | Kubernetes-compatible health, liveness, and readiness endpoints                                                                                                       | `HealthHandler`, `ReadyHandlerWithProbe`     |
-| Rate Limiting        | Per-key rate limiting with O(log n) eviction, MaxKeys cap, and lazy TTL sweep                                                                                         | `KeyedRateLimiterConfig`, `KeyedRateLimiter` |
+| Rate Limiting        | Per-key rate limiting with O(log n) eviction, MaxKeys cap, and lazy TTL sweep, plus fixed-window failure and send counting                                                      | `KeyedRateLimiterConfig`, `KeyedRateLimiter`, `KeyedWindowCounterConfig`, `KeyedWindowCounter` |
 | Metrics              | Request metrics recording with pluggable recorder interface                                                                                                           | `MetricsConfig`, `MetricsRecorder`           |
 | CSRF Protection      | Double-submit cookie CSRF defense backed by justinas/nosurf with HTMX-aware helpers                                                                                   | `CSRFConfig`, `CSRFMiddleware`               |
 | Server-Timing        | W3C Server-Timing header instrumentation with CRLF-safe values and context-aware measurement                                                                          | `ServerTiming`, `ServerTimingMiddleware`     |
@@ -67,6 +67,8 @@ Objects with identity and lifecycle within the library.
 | DecompressionConfig    | A configuration value object defining decompression parameters (encodings, bomb-protection limit)            | Decompression        |
 | KeyedRateLimiterConfig | A configuration value object defining keyed rate limiting policy (limit, window, burst, keys)                | Rate Limiting        |
 | KeyedRateLimiter       | A per-key rate limiter with O(log n) min-heap eviction, MaxKeys cap, and monitoring API                      | Rate Limiting        |
+| KeyedWindowCounterConfig | A configuration value object defining fixed-window counting policy (limit, window, key cap, clock)             | Rate Limiting        |
+| KeyedWindowCounter    | A per-key event counter with fixed windows, saturating record, read-only peek, and reset                       | Rate Limiting        |
 | CSRFConfig             | A configuration value object defining CSRF policy (cookie, headers, trusted origins/proxies)                 | CSRF Protection      |
 | ServerTiming           | A per-request timing collector injected via context for handler-internal sub-metrics                         | Server-Timing        |
 | ETagConfig             | A configuration value object (in go-etag) defining ETag strength, buffer size, hash function, and skip rules | Conditional Requests |
@@ -99,6 +101,9 @@ Immutable objects defined by their attributes.
 | Max Keys               | Caps the number of tracked rate-limit keys; oldest is evicted at capacity (zero = unbounded)                    | Rate Limiting        |
 | Key Extractor          | A function type extracting the rate-limit key from a request (RemoteAddr or ClientIP)                           | Rate Limiting        |
 | Retry-After            | Duration until a rejected rate-limited client may retry; sent as an HTTP response header                        | Rate Limiting        |
+| Count Window           | The fixed period, anchored at a key's first recorded event, during which counted events accumulate toward the Limit | Rate Limiting        |
+| Budget Remaining       | The number of events a key may still record in its current count window; the full Limit with no live window | Rate Limiting        |
+| Count Decision         | The outcome of recording one event: allowed, remaining budget, and the wait until the window expires       | Rate Limiting        |
 | CSRF Token             | A cryptographically random nonce stored in a cookie and submitted with each state-changing request              | CSRF Protection      |
 | Double-Submit Cookie   | CSRF defense pattern: token sent in both cookie and request header/body for comparison                          | CSRF Protection      |
 | Trusted Origin         | An origin explicitly allowed for cross-domain CSRF validation                                                   | CSRF Protection      |
@@ -160,6 +165,11 @@ Actions the library performs.
 | `DefaultKeyedRateLimiterConfig()`    | Return a KeyedRateLimiterConfig with sensible defaults (100 req/min, ClientIP key)                         | Rate Limiting        |
 | `KeyExtractorFromRemoteAddr()`       | Return a KeyExtractor that uses the request RemoteAddr for rate-limit keying                               | Rate Limiting        |
 | `KeyExtractorFromClientIP()`         | Return a KeyExtractor that uses the extracted ClientIP for rate-limit keying                               | Rate Limiting        |
+| `NewKeyedWindowCounter(cfg)`         | Create a per-key event counter with fixed windows, saturating record, peek, and reset                        | Rate Limiting        |
+| `counter.Record(key)`                | Count one event against a key and return the CountDecision (allowed, remaining, retryAfter)                   | Rate Limiting        |
+| `counter.Remaining(key)`             | Report the budget a key may still record in its current window, without recording                          | Rate Limiting        |
+| `counter.Blocked(key)`               | Report whether a key's window is exhausted and how long until it expires, without recording                 | Rate Limiting        |
+| `counter.Reset(key)`                 | Discard a key's window so the next recorded event starts with the full budget                             | Rate Limiting        |
 | `CSRFMiddleware(cfg)`                | Create double-submit cookie CSRF middleware backed by nosurf                                               | CSRF Protection      |
 | `CSRFResponseHeaderMiddleware(next)` | Create middleware that auto-sets the CSRF token in response headers for HTMX consumption                   | CSRF Protection      |
 | `ValidateCSRF(r, cfg)`               | Validate a request's CSRF token; returns (ok, responseRecorder) for standalone use                         | CSRF Protection      |
@@ -219,6 +229,10 @@ State transitions within the library.
 | Bucket Evicted                | _(Event retired)_ left with `RateLimit()` in v1.1.0; `Key Evicted` is the current event                   | Rate Limiting        |
 | Key Rate Limited              | KeyedRateLimiterMiddleware rejects a request with 429 + Retry-After because the key's budget is exhausted | Rate Limiting        |
 | Key Evicted                   | The oldest rate-limit key is evicted from the min-heap when MaxKeys capacity is reached                   | Rate Limiting        |
+| Event Counted                 | KeyedWindowCounter.Record admits an event into the key's window and reports the remaining budget         | Rate Limiting        |
+| Event Refused                 | KeyedWindowCounter.Record refuses an event on an exhausted window; the count and the window stay unchanged  | Rate Limiting        |
+| Count Window Expired          | A key's count window ends; the next recorded event starts a fresh window with the full budget             | Rate Limiting        |
+| Key Reset                     | KeyedWindowCounter.Reset discards a key's window (e.g. a successful sign-in clears earlier failures)        | Rate Limiting        |
 | CSRF Token Validated          | nosurf validates the double-submit token (cookie matches header/form); request proceeds                   | CSRF Protection      |
 | CSRF Rejected                 | nosurf detects a missing, malformed, or mismatched CSRF token; returns 403 Forbidden                      | CSRF Protection      |
 | CSRF Token Rotated            | InvalidateCSRFCookie expires the cookie, forcing a new token on the next request                          | CSRF Protection      |
@@ -314,6 +328,7 @@ Invariants and policies that the library enforces.
 - Skips known-incompressible content types (images, video, audio, pre-compressed types)
 - Uses per-encoding `sync.Pool` to reuse writer instances; custom factories opt into pooling via `Reset(io.Writer)`
 - `Level` field controls compression level when `WriterFactories` is not supplied (applies to both gzip and deflate)
+- `AbsentEncodingPolicy` has exactly two forms, rendered by `String()`: `identity` (header-less requests are served uncompressed — the zero value) and `first-configured` (header-less requests get the highest-priority configured encoding); any other value renders `AbsentEncodingPolicy(N)`
 - `Validate()` rejects compression levels outside `[gzip.HuffmanOnly, gzip.BestCompression]`, negative `MinSize`, and empty `WriterFactories`
 
 ### Decompression Rules
@@ -353,7 +368,6 @@ Invariants and policies that the library enforces.
 ### Keyed Rate Limiting Rules
 
 - `KeyedRateLimiter` enforces a `Limit` of requests per `Window` per key, with optional `Burst` capacity; a `Burst` above `math.MaxInt32` is a config rejection (`ratelimit.keyed_burst_too_large`) because the bucket size feeds a signed-int conversion that overflows on 32-bit platforms
-- `AbsentEncodingPolicy` has exactly two forms, rendered by `String()`: `identity` (header-less requests are served uncompressed — the zero value) and `first-configured` (header-less requests get the highest-priority configured encoding); any other value renders `AbsentEncodingPolicy(N)`
 - `KeyExtractor` determines the key: `KeyExtractorFromClientIP()` (default) or `KeyExtractorFromRemoteAddr()`
 - `MaxKeys` caps the number of tracked keys; when capacity is reached, the oldest-accessed key is evicted via O(log n) min-heap pop
 - `TTL` enables lazy time-based eviction: entries idle longer than TTL are swept on the next `Allow` check
@@ -361,6 +375,18 @@ Invariants and policies that the library enforces.
 - `ActiveKeys()` returns the current count of tracked keys for monitoring
 - `OnAllowed` and `OnRejected` callbacks provide hooks for metrics/logging without custom middleware
 - `RejectionHandler` allows a custom 429 response body (defaults to plain text)
+
+### Keyed Window Counting Rules
+
+- `KeyedWindowCounter` counts up to `Limit` events per key per `Window`; it is bookkeeping a handler drives by hand (failed sign-ins, one-time-code sends), not an admission gate
+- A count window starts at the key's first recorded event and lasts `Window`; at expiry the budget returns in full, and the expired window is swept lazily when the key next records
+- Recording saturates: on an exhausted window an event is refused and leaves the count and the window unchanged, so a refused event never extends the wait
+- The event that uses the last unit of the budget is still allowed, with `Remaining == 0`; the next event is refused — the handler decides whether that last event gets its own error (401) or the limit's (429)
+- `Remaining` and `Blocked` are read-only: they never record an event
+- Keys are plain strings — no `KeyExtractor` and no middleware form — because which response counts as a failure is the handler's decision
+- There is no `TTL` knob: an expired window carries no state, so window expiry is the only expiry
+- `MaxKeys` caps tracked keys; at capacity the window closest to expiry is evicted
+- `Limit` above `math.MaxInt32` is a config rejection (`ratelimit.window_counter_limit_too_large`) because the remaining budget is reported as a signed int
 
 ### CSRF Protection Rules
 
