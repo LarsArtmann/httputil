@@ -224,14 +224,32 @@ func KeyedRateLimiterMiddleware(cfg KeyedRateLimiterConfig) func(http.Handler) h
 	return buildKeyedRateLimiter(cfg).Middleware()
 }
 
-func buildKeyedRateLimiter(cfg KeyedRateLimiterConfig) *KeyedRateLimiter {
-	if cfg.Limit == 0 {
-		cfg.Limit = uint(DefaultRateLimit)
+// fillRateDefaults substitutes DefaultRateLimit and DefaultRateWindow for a
+// zero limit and a non-positive window. Both keyed limiter constructors go
+// through it, so "zero means the default" reads the same for every limiter.
+func fillRateDefaults(limit uint, window time.Duration) (uint, time.Duration) {
+	if limit == 0 {
+		limit = DefaultRateLimit
 	}
 
-	if cfg.Window <= 0 {
-		cfg.Window = DefaultRateWindow
+	if window <= 0 {
+		window = DefaultRateWindow
 	}
+
+	return limit, window
+}
+
+// clockOrDefault substitutes time.Now for a nil clock seam.
+func clockOrDefault(now func() time.Time) func() time.Time {
+	if now == nil {
+		return time.Now
+	}
+
+	return now
+}
+
+func buildKeyedRateLimiter(cfg KeyedRateLimiterConfig) *KeyedRateLimiter {
+	cfg.Limit, cfg.Window = fillRateDefaults(cfg.Limit, cfg.Window)
 
 	if cfg.Burst == 0 {
 		cfg.Burst = cfg.Limit
@@ -239,9 +257,7 @@ func buildKeyedRateLimiter(cfg KeyedRateLimiterConfig) *KeyedRateLimiter {
 
 	validateConfig("KeyedRateLimiterConfig", cfg.Validate())
 
-	if cfg.Now == nil {
-		cfg.Now = time.Now
-	}
+	cfg.Now = clockOrDefault(cfg.Now)
 
 	limit := rate.Limit(float64(cfg.Limit) / cfg.Window.Seconds())
 	retryAfter := strconv.Itoa(int(cfg.Window.Seconds()))
