@@ -615,7 +615,7 @@ func TestKeyedWindowCounter_ConcurrentRecordAdmitsExactlyTheLimit(t *testing.T) 
 
 	const (
 		goroutines = 16
-		attempts   = 50
+		attempts   = 200
 	)
 
 	clock := newFakeClock()
