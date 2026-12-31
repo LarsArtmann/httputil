@@ -36,6 +36,15 @@ const (
 	// away), and pushing on a fresh request may succeed.
 	ErrCodePushFailed = "http.push_failed"
 
+	// ErrCodeFlushUnsupported is returned when no ResponseWriter behind the
+	// recorder implements http.Flusher. Classified as Infrastructure (not retryable).
+	ErrCodeFlushUnsupported = "http.flush_unsupported"
+
+	// ErrCodeFlushFailed is returned when the underlying flush fails.
+	// Classified as Transient (retryable): a flush failure usually means the
+	// client connection dropped, and a fresh request may succeed.
+	ErrCodeFlushFailed = "http.flush_failed"
+
 	// ErrCodeCompressWriteFailed is returned when gzip write during
 	// compression fails. Classified as Transient (retryable).
 	ErrCodeCompressWriteFailed = "http.compress_write_failed"
@@ -51,6 +60,8 @@ const (
 	codeHijackFailed        = Code(ErrCodeHijackFailed)
 	codePushUnsupported     = Code(ErrCodePushUnsupported)
 	codePushFailed          = Code(ErrCodePushFailed)
+	codeFlushUnsupported    = Code(ErrCodeFlushUnsupported)
+	codeFlushFailed         = Code(ErrCodeFlushFailed)
 	codeCompressWriteFailed = Code(ErrCodeCompressWriteFailed)
 )
 
@@ -99,6 +110,18 @@ var errorTemplates = map[string]errorfamily.MessageTemplate{
 		What:   "Failed to push an HTTP/2 resource",
 		Why:    "The underlying Push() call returned an error.",
 		Fix:    "Inspect the cause: the push stream may have been reset, or the connection may be going away.",
+		WayOut: msgRetryMaySucceed,
+	},
+	ErrCodeFlushUnsupported: {
+		What:   "Response flushing is not supported",
+		Why:    "No ResponseWriter behind the recorder implements http.Flusher.",
+		Fix:    "Flush only writers that support http.Flusher, such as the net/http server writer.",
+		WayOut: msgInfrastructureUnsupported,
+	},
+	ErrCodeFlushFailed: {
+		What:   "Failed to flush the HTTP response",
+		Why:    "The underlying FlushError() call returned an error.",
+		Fix:    msgCheckDisconnected,
 		WayOut: msgRetryMaySucceed,
 	},
 	ErrCodeCompressWriteFailed: {
