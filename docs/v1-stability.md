@@ -22,20 +22,20 @@ This document enumerates every exported symbol and classifies its stability comm
 
 ### Config Types (all Additive — existing fields locked, new fields may be added)
 
-| Type                     | Tier     | Notes                                                                                 |
-| ------------------------ | -------- | ------------------------------------------------------------------------------------- |
-| `CORSConfig`             | Additive | `DenyUnmatched` default flipped in v0.7.0; frozen at v1.0                             |
-| `CSRFConfig`             | Additive | New in v0.8.0                                                                         |
-| `CompressionConfig`      | Additive | `AbsentEncoding` added in v1.2.0 (default: identity)                                  |
-| `DecompressionConfig`    | Additive |                                                                                       |
-| `KeyedRateLimiterConfig` | Additive | New in v0.8.0; `Now` clock-injection field added in v1.9.0 (issue #45)                |
-| `MaxBodySizeConfig`      | Additive | New in v0.9.0                                                                         |
-| `MetricsConfig`          | Additive |                                                                                       |
-| `NonceConfig`            | Additive | New in v0.10.0                                                                        |
-| `RecoveryConfig`         | Additive | New in v1.6.0 (`Logger`, `OnPanic` observability hook)                                |
-| `RequestIDConfig`        | Additive | Fields renamed in v0.7.0; frozen at v1.0                                              |
-| `SecurityHeadersConfig`  | Additive |                                                                                       |
-| `ServerConfig`           | Additive |                                                                                       |
+| Type                     | Tier     | Notes                                                                                                                                           |
+| ------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CORSConfig`             | Additive | `DenyUnmatched` default flipped in v0.7.0; frozen at v1.0                                                                                       |
+| `CSRFConfig`             | Additive | New in v0.8.0                                                                                                                                   |
+| `CompressionConfig`      | Additive | `AbsentEncoding` added in v1.2.0 (default: identity)                                                                                            |
+| `DecompressionConfig`    | Additive |                                                                                                                                                 |
+| `KeyedRateLimiterConfig` | Additive | New in v0.8.0; `Now` clock-injection field added in v1.9.0 (issue #45)                                                                          |
+| `MaxBodySizeConfig`      | Additive | New in v0.9.0                                                                                                                                   |
+| `MetricsConfig`          | Additive |                                                                                                                                                 |
+| `NonceConfig`            | Additive | New in v0.10.0                                                                                                                                  |
+| `RecoveryConfig`         | Additive | New in v1.6.0 (`Logger`, `OnPanic` observability hook)                                                                                          |
+| `RequestIDConfig`        | Additive | Fields renamed in v0.7.0; frozen at v1.0                                                                                                        |
+| `SecurityHeadersConfig`  | Additive |                                                                                                                                                 |
+| `ServerConfig`           | Additive |                                                                                                                                                 |
 | `ResponseRecorder`       | Additive | Existing methods frozen; new methods may be added; `Push` added in v1.9.0 (issue #47); `Unwrap` and `FlushError` added after v1.9.1 (issue #51) |
 
 ### Default Config Constructors (all Frozen at v1.0)
