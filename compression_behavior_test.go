@@ -307,3 +307,41 @@ func TestCompression_NoContentTypeSniffed_WhenHandlerSetContentEncoding(t *testi
 
 	assertHeader(t, rec, headerContentType, "")
 }
+
+// TestCompression_WrapperStaysOpaqueToResponseController pins a deliberate
+// boundary that separates the compression writer from ResponseRecorder: the
+// recorder is a pass-through, so its Unwrap is safe, while the compression
+// writer transforms bytes and exposes none — a handler that reached the raw
+// writer could write around the Content-Encoding the wrapper advertises. The
+// deadline and full-duplex methods of http.ResponseController therefore
+// answer http.ErrNotSupported behind Compression; deadlines belong on the
+// server config.
+func TestCompression_WrapperStaysOpaqueToResponseController(t *testing.T) {
+	t.Parallel()
+
+	unwrappable := make(chan bool, 1)
+	inner := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, ok := w.(interface{ Unwrap() http.ResponseWriter })
+		unwrappable <- ok
+
+		_, _ = w.Write([]byte(strings.Repeat("a", 1024)))
+	})
+
+	req := newTestRequest(http.MethodGet, "/", "")
+	req.Header.Set(headerAcceptEncoding, encodingGzip)
+
+	rec := newRecorder()
+
+	Compression(DefaultCompressionConfig())(inner).ServeHTTP(rec, req)
+
+	assertHeader(t, rec, headerContentEncoding, encodingGzip)
+
+	select {
+	case ok := <-unwrappable:
+		if ok {
+			t.Error("the compression writer implements Unwrap, want it opaque")
+		}
+	default:
+		t.Fatal("the handler did not run")
+	}
+}
