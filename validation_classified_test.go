@@ -3,6 +3,7 @@ package httputil
 import (
 	"crypto/tls"
 	"errors"
+	"math"
 	"net/http"
 	"testing"
 	"time"
@@ -249,6 +250,39 @@ func TestKeyedRateLimiterValidationErrorsClassified(t *testing.T) {
 		cfg.Validate(),
 		errKeyedTTLNegative,
 		codeRatelimitKeyedTTLNegative,
+		errorfamily.Rejection,
+	)
+}
+
+func TestKeyedWindowCounterValidationErrorsClassified(t *testing.T) {
+	t.Parallel()
+
+	cfg := KeyedWindowCounterConfig{Limit: 10, Window: time.Minute}
+	cfg.Limit = 0
+	assertValidationClassified(
+		t,
+		cfg.Validate(),
+		errWindowLimitZero,
+		codeRatelimitWindowLimitZero,
+		errorfamily.Rejection,
+	)
+
+	cfg = KeyedWindowCounterConfig{Limit: 10, Window: time.Minute}
+	cfg.Window = -1
+	assertValidationClassified(
+		t,
+		cfg.Validate(),
+		errWindowDurationZero,
+		codeRatelimitWindowDurationZero,
+		errorfamily.Rejection,
+	)
+
+	cfg = KeyedWindowCounterConfig{Limit: math.MaxInt32 + 1, Window: time.Minute}
+	assertValidationClassified(
+		t,
+		cfg.Validate(),
+		errWindowLimitTooLarge,
+		codeRatelimitWindowLimitTooLarge,
 		errorfamily.Rejection,
 	)
 }
