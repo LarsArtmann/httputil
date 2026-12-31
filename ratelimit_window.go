@@ -122,13 +122,7 @@ type KeyedWindowCounter struct {
 // clamped to it. An invalid config is logged through the validate-and-log
 // path and the counter still works on the corrected values.
 func NewKeyedWindowCounter(cfg KeyedWindowCounterConfig) *KeyedWindowCounter {
-	if cfg.Limit == 0 {
-		cfg.Limit = uint(DefaultRateLimit)
-	}
-
-	if cfg.Window <= 0 {
-		cfg.Window = DefaultRateWindow
-	}
+	cfg.Limit, cfg.Window = fillRateDefaults(cfg.Limit, cfg.Window)
 
 	validateConfig("KeyedWindowCounterConfig", cfg.Validate())
 
@@ -136,16 +130,12 @@ func NewKeyedWindowCounter(cfg KeyedWindowCounterConfig) *KeyedWindowCounter {
 		cfg.Limit = maxWindowLimit
 	}
 
-	if cfg.Now == nil {
-		cfg.Now = time.Now
-	}
-
 	return &KeyedWindowCounter{
 		mu:      sync.RWMutex{},
 		limit:   int(cfg.Limit),
 		window:  cfg.Window,
 		maxKeys: cfg.MaxKeys,
-		now:     cfg.Now,
+		now:     clockOrDefault(cfg.Now),
 		entries: make(map[string]*windowEntry),
 		heap:    &evictionHeap{},
 	}
@@ -180,12 +170,7 @@ func (c *KeyedWindowCounter) Record(key string) CountDecision {
 // window. It records nothing. A key with no live window reports the full
 // Limit.
 func (c *KeyedWindowCounter) Remaining(key string) int {
-	now := c.now()
-
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-
-	entry := c.liveEntry(key, now)
+	entry, _ := c.peekWindow(key)
 	if entry == nil {
 		return c.limit
 	}
@@ -198,12 +183,7 @@ func (c *KeyedWindowCounter) Remaining(key string) int {
 // for callers that refuse work before attempting it (a sign-in attempt answered
 // 429 without checking credentials). It records nothing.
 func (c *KeyedWindowCounter) Blocked(key string) (time.Duration, bool) {
-	now := c.now()
-
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-
-	entry := c.liveEntry(key, now)
+	entry, now := c.peekWindow(key)
 	if entry == nil || entry.count < c.limit {
 		return 0, false
 	}
@@ -252,15 +232,21 @@ type windowEntry struct {
 	heapRef *evictionEntry
 }
 
-// liveEntry returns key's window when it exists and has not expired at now,
-// and nil otherwise. Callers hold c.mu (read or write).
-func (c *KeyedWindowCounter) liveEntry(key string, now time.Time) *windowEntry {
+// peekWindow returns key's window when it exists and has not expired, together
+// with the instant it was judged at, and a nil window otherwise. It records
+// nothing and takes the read lock itself.
+func (c *KeyedWindowCounter) peekWindow(key string) (*windowEntry, time.Time) {
+	now := c.now()
+
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
 	entry, ok := c.entries[key]
 	if !ok || !now.Before(entry.resetAt) {
-		return nil
+		return nil, now
 	}
 
-	return entry
+	return entry, now
 }
 
 // startWindowLocked opens a fresh window for key: it sweeps every expired
