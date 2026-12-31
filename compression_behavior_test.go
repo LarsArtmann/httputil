@@ -306,6 +306,29 @@ func TestCompression_NoContentTypeSniffed_ForInformationalStatus(t *testing.T) {
 	assertHeader(t, rec, headerContentType, "")
 }
 
+// TestCompression_NoContentTypeSniffed_ForNotModified pins the remaining arm
+// of net/http's bodyAllowedForStatus guard: a 304 response carries no body,
+// so no Content-Type is sniffed for it even when the handler writes one.
+func TestCompression_NoContentTypeSniffed_ForNotModified(t *testing.T) {
+	t.Parallel()
+
+	inner := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotModified)
+		_, _ = w.Write([]byte(strings.Repeat("x", defaultCompressionMinSize+1)))
+	})
+
+	handler := Compression(DefaultCompressionConfig())(inner)
+
+	req := newTestRequest(http.MethodGet, "/", "")
+	req.Header.Set(headerAcceptEncoding, encodingGzip)
+
+	rec := newRecorder()
+
+	handler.ServeHTTP(rec, req)
+
+	assertHeader(t, rec, headerContentType, "")
+}
+
 // TestCompression_NoContentTypeSniffed_WhenHandlerSetContentEncoding pins
 // the issue-31753 guard: a handler that encoded its own body and set
 // Content-Encoding manually must not have those encoded bytes sniffed on the
