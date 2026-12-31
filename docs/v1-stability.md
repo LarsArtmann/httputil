@@ -163,6 +163,10 @@ The gated alternative is additive:
 | `NewKeyedRateLimiter`           | Frozen   | New in v0.8.0                                                           |
 | `KeyedRateLimiterMiddleware`    | Frozen   | New in v0.8.0                                                           |
 | `DefaultKeyedRateLimiterConfig` | Frozen   | New in v0.8.0                                                           |
+| `KeyedWindowCounterConfig`     | Additive | Added post-v1.9.1 (issue #54): failure and send counting beside the token bucket |
+| `CountDecision`                | Additive | Added post-v1.9.1 (issue #54): `Record`'s result (`Allowed`, `Remaining`, `RetryAfter`) |
+| `KeyedWindowCounter`           | Additive | Added post-v1.9.1 (issue #54): `Record`/`Remaining`/`Blocked`/`Reset`/`ActiveKeys` |
+| `NewKeyedWindowCounter`        | Additive | Added post-v1.9.1 (issue #54)                                           |
 
 ### CSRF Protection (Frozen at v1.0)
 
