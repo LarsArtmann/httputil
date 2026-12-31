@@ -371,7 +371,9 @@ func (p *perKeyLimiter) limiter(key string) *rate.Limiter {
 	if entry, ok := p.limiters[key]; ok {
 		entry.lastUsed = p.now()
 		if entry.heapRef != nil {
-			entry.heapRef.lastUsed = entry.lastUsed
+			// The limiter ranks its heap nodes by last use: the idlest entry
+			// is evicted first.
+			entry.heapRef.rank = entry.lastUsed
 			heap.Fix(p.heap, entry.heapRef.index)
 		}
 
@@ -382,7 +384,7 @@ func (p *perKeyLimiter) limiter(key string) *rate.Limiter {
 
 	lim := rate.NewLimiter(p.limit, int(p.burst))
 	now := p.now()
-	heapRef := &evictionEntry{key: key, lastUsed: now, index: -1}
+	heapRef := &evictionEntry{key: key, rank: now, index: -1}
 	newEntry := &limiterEntry{lim: lim, lastUsed: now, heapRef: heapRef}
 	p.limiters[key] = newEntry
 	heap.Push(p.heap, heapRef)
@@ -403,13 +405,13 @@ func (p *perKeyLimiter) evictStale() {
 
 	for p.heap.Len() > 0 {
 		oldest := (*p.heap)[0]
-		if now.Sub(oldest.lastUsed) <= p.ttl {
+		if now.Sub(oldest.rank) <= p.ttl {
 			break
 		}
 
 		heap.Pop(p.heap)
 
-		if entry, ok := p.limiters[oldest.key]; ok && entry.lastUsed.Equal(oldest.lastUsed) {
+		if entry, ok := p.limiters[oldest.key]; ok && entry.lastUsed.Equal(oldest.rank) {
 			delete(p.limiters, oldest.key)
 		}
 	}
@@ -427,7 +429,7 @@ func (p *perKeyLimiter) evictOldestIfAtCapacity() {
 		}
 
 		if entry, exists := p.limiters[oldest.key]; exists &&
-			entry.lastUsed.Equal(oldest.lastUsed) {
+			entry.lastUsed.Equal(oldest.rank) {
 			delete(p.limiters, oldest.key)
 
 			return
@@ -437,16 +439,20 @@ func (p *perKeyLimiter) evictOldestIfAtCapacity() {
 
 // --- Min-heap for O(log n) eviction ---
 
+// evictionEntry is one key's node in an evictionHeap. rank is the instant
+// the heap orders by, earliest first: the token-bucket limiter ranks its nodes
+// by last use (the idlest entry evicted first), the window counter by window
+// expiry (the entry about to free its budget evicted first).
 type evictionEntry struct {
-	key      string
-	lastUsed time.Time
-	index    int
+	key   string
+	rank  time.Time
+	index int
 }
 
 type evictionHeap []*evictionEntry
 
 func (h *evictionHeap) Len() int           { return len(*h) }
-func (h *evictionHeap) Less(i, j int) bool { return (*h)[i].lastUsed.Before((*h)[j].lastUsed) }
+func (h *evictionHeap) Less(i, j int) bool { return (*h)[i].rank.Before((*h)[j].rank) }
 func (h *evictionHeap) Swap(i, j int) {
 	(*h)[i], (*h)[j] = (*h)[j], (*h)[i]
 	(*h)[i].index = i
