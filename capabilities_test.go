@@ -78,6 +78,33 @@ func TestDetectCapabilitiesReportsPusherForPushCapableWriter(t *testing.T) {
 	}
 }
 
+// TestResponseWrapper_PushDelegatesTargetAndOptions executes the delegation
+// body itself: TestDetectCapabilitiesThroughResponseWrapper only proves the
+// method exists (an interface assertion), and TestChain_Compression_PreservesPusher
+// used to pass through Compression's identity short-circuit, so a Push that
+// returned nil without delegating kept the whole suite green (found 2026-12-31).
+func TestResponseWrapper_PushDelegatesTargetAndOptions(t *testing.T) {
+	t.Parallel()
+
+	rec := newPushRecorder()
+	wrapped := newResponseWrapper(rec)
+	opts := &http.PushOptions{Header: http.Header{"X-Push-Id": []string{"7"}}}
+
+	var pusher http.Pusher = &wrapped
+	err := pusher.Push("/app.css", opts)
+	if err != nil {
+		t.Fatalf("Push() error = %v, want nil", err)
+	}
+
+	if rec.pushedTarget != "/app.css" {
+		t.Errorf("pushedTarget = %q, want %q", rec.pushedTarget, "/app.css")
+	}
+
+	if rec.pushedOpts != opts {
+		t.Errorf("pushedOpts = %p, want the caller's options %p", rec.pushedOpts, opts)
+	}
+}
+
 type bareResponseWriter struct{}
 
 func (w *bareResponseWriter) Header() http.Header {
