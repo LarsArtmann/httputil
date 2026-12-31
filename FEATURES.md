@@ -91,7 +91,7 @@ Plus `Chain()` and `Compose()` (bundle middlewares into one reusable `Middleware
 - Pluggable `KeyExtractor` interface (`KeyExtractorFromRemoteAddr`, `KeyExtractorFromClientIP`, and — new in the v1.5 cycle — `KeyExtractorFromTrustedClientIP(cidrs)`, which honors forwarded headers only from trusted-proxy CIDR peers; `ParseTrustedProxies` returns the reusable `TrustedProxySet` with `ClientIP`/`Contains` for guard and logging consumers).
 - Pluggable `RejectionHandler` for custom 429 responses.
 - Migration guide: `docs/migrating-to-keyed-rate-limiter.md`.
-- **Failure and send counting** via `KeyedWindowCounter` (issue #54, unreleased) — a separate primitive beside the token bucket, for limiters that count a subset of events and decide afterwards (failed sign-ins, one-time-code sends). `Record(key)` counts one event and returns `CountDecision{Allowed, Remaining, RetryAfter}`; `Remaining(key)` and `Blocked(key)` peek without recording; `Reset(key)` clears a key. Fixed windows anchored at a key's first recorded event, saturating at the limit (a refused event leaves count and window unchanged; the event that uses the last unit is still allowed with `Remaining == 0`). Keys are plain strings — no `KeyExtractor`, no middleware form — because which response counts as a failure is the handler's decision. Three deliberate divergences from `KeyedRateLimiterConfig`: no `TTL` (window expiry is the only expiry, swept lazily), `MaxKeys` evicts the window closest to expiry, and `Limit` above `math.MaxInt32` is rejected because `Remaining` is an `int`. Pinned by a fixed-seed churn property test over the heap/map invariants, a 16-goroutine saturation test (exactly `Limit` admissions), and six mutation-checked behaviors (window extension on refusal, eviction order, sweep, reset-without-heap-removal, peek-consumes-budget, saturation).
+- **Failure and send counting** via `KeyedWindowCounter` (issue #54, unreleased) — a separate primitive beside the token bucket, for limiters that count a subset of events and decide afterwards (failed sign-ins, one-time-code sends). `Record(key)` counts one event and returns `CountDecision{Allowed, Remaining, RetryAfter}`; `Remaining(key)` and `Blocked(key)` peek without recording; `Reset(key)` clears a key. Fixed windows anchored at a key's first recorded event, saturating at the limit (a refused event leaves count and window unchanged; the event that uses the last unit is still allowed with `Remaining == 0`). Keys are plain strings — no `KeyExtractor`, no middleware form — because which response counts as a failure is the handler's decision. Three deliberate divergences from `KeyedRateLimiterConfig`: no `TTL` (window expiry is the only expiry, swept lazily), `MaxKeys` evicts the window closest to expiry, and `Limit` above `math.MaxInt32` is rejected because `Remaining` is an `int`. Pinned by a fixed-seed churn property test over the heap/map invariants, a 16-goroutine saturation test (exactly `Limit` admissions), and eight mutation-checked behaviors (window extension on refusal, eviction order, sweep, reset-without-heap-removal, peek-ignores-expiry, saturation, and the two shared default-fill helpers `fillRateDefaults`/`clockOrDefault`, which the limiter's constructor also uses).
 
 ### CSRF Protection
 
@@ -232,21 +232,22 @@ Re-measured 2026-10-25 with `go test -race -coverprofile` per package: **98.7%**
 
 Re-measured 2026-11-27 on go1.27.3 with `go test -race -coverprofile` per package: **98.3%** (`httputil`), **97.3%** (`httpspec`), **100%** (`server_timing`). The per-function gap registry below was written against the 2026-10-25 numbers; the per-package totals moved with the toolchain, not with a code change (a worktree of `cc3c609` measures the same 98.3 / 97.3).
 
+Re-measured 2026-12-31 on go1.27.5 with `go test -race -coverprofile`: **98.7%** (`httputil`). Three sub-100% functions closed that day, each because a test was added rather than a row: `wrapper.go` `Push` (0.0% — `TestChain_Compression_PreservesPusher` ran through Compression's identity short-circuit and never crossed the wrapper; a `*compressWriter` assertion plus a direct delegation test now pin it), `compress_writer.go` `bodyAllowedForStatus` (60.0% — the 1xx and 304 arms of the no-sniff guard had no test), and `ratelimit_keyed.go` `buildKeyedRateLimiter` (its default-filling edge moved into shared helpers). `ratelimit_window.go` measures 100.0% on every function and the recorder's `Unwrap`/`FlushError` additions are fully covered; the root rows below carry this measurement's figures.
+
 **Typed error model (`code.go`):** fully covered as of the 2026-09-23 measurement (all constructor and Wrap methods at 100% — the error-routing examples closed the last three).
 
-**Middleware, server, language, and ID-generator internals (2026-10-23 race measurement):**
+**Middleware, server, language, and ID-generator internals (rows refreshed to the 2026-12-31 race measurement; figure drift against older text is toolchain, not code, except where noted):**
 
-- `csrf.go:991 CSRFTestToken` — 96.4%. Internal nosurf error branches. (`CSRFTokenHXHeaders`, `requestScheme`, `forwardedProtoFromTrustedProxy`, and `ValidateCSRF` are now 100%.)
-- `ratelimit_keyed.go:220 buildKeyedRateLimiter` — 95.5%. Defensive config validation edge.
-- `ratelimit_keyed.go:340 limiter` — 91.5%. RLock-hit-but-TTL-expired path (race condition).
-- `ratelimit_keyed.go:404 evictOldestIfAtCapacity` — 90.9%. Stale-heap-mismatch continue branch.
-- `server.go:272 Start` — 98.5%. The non-shutdown Serve-error send — forcing an accept failure needs the unexported listener handle, not injectable from tests.
-- `compression.go:269 Compression` — 97.9%. Constructor warning path for an invalid custom level.
-- `decompression.go:107 Decompression` — 84.0%. Encoding-filter reject path (unreachable `default:` switch case when allowed list contains only gzip/deflate — documented as the custom-Encodings contract).
-- `id_generator.go:129 drawRandomBytes` — 84.6%. Short-read loop branch (kernel-level fault injection).
+- `csrf.go:1018 CSRFTestToken` — 92.9%. Internal nosurf error branches. (`CSRFTokenHXHeaders`, `requestScheme`, `forwardedProtoFromTrustedProxy`, and `ValidateCSRF` are now 100%.)
+- `ratelimit_keyed.go:370 limiter` — 78.3%. RLock-hit-but-TTL-expired path (race condition). (`buildKeyedRateLimiter` left the registry on 2026-12-31: the shared `fillRateDefaults`/`clockOrDefault` helpers took over its defensive default-filling edge, 100%.)
+- `ratelimit_keyed.go:436 evictOldestIfAtCapacity` — 88.9%. Stale-heap-mismatch continue branch.
+- `server.go:292 Start` — 96.6%. The non-shutdown Serve-error send — forcing an accept failure needs the unexported listener handle, not injectable from tests.
+- `compression.go:269 Compression` — 96.3%. Constructor warning path for an invalid custom level.
+- `decompression.go:107 Decompression` — 87.9%. Encoding-filter reject path (unreachable `default:` switch case when allowed list contains only gzip/deflate — documented as the custom-Encodings contract).
+- `id_generator.go:129 drawRandomBytes` — 86.7%. Short-read loop branch (kernel-level fault injection).
 - `language.go:168 supports` — 75.0%. Charset-reject and duplicate-entry branches of the built-in matcher.
 - `language.go:181 validLanguageTag` — 83.3%. Charset-guard reject branches.
-- `language.go:216 buildLanguageMatcher` — 95.5%. Invalid-tag skip branch.
+- `language.go:216 buildLanguageMatcher` — 94.4%. Invalid-tag skip branch.
 - `language.go:383 LanguageExtractorFromQuery` — 80.0%. Missing query-parameter branch.
 - `language.go:397 LanguageExtractorFromCookie` — 75.0%. Missing-cookie and malformed-cookie branches.
 
