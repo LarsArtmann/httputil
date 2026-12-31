@@ -989,9 +989,12 @@ func signIn(w http.ResponseWriter, r *http.Request) {
 
     if !credentialsValid(r) {
         decision := failures.Record(key)
-        // The attempt that uses the last unit of the budget is still allowed
-        // (decision.Allowed, decision.Remaining == 0): it gets the 401, the
-        // next attempt gets the 429 above.
+        if decision.Remaining == 0 {
+            // This attempt used the last unit of the budget: it still gets the
+            // 401 below, and the next attempt gets the 429 above.
+            log.Printf("sign-in budget exhausted for %s", key)
+        }
+
         http.Error(w, "invalid credentials", http.StatusUnauthorized)
 
         return
