@@ -170,12 +170,12 @@ func (c *KeyedWindowCounter) Record(key string) CountDecision {
 // window. It records nothing. A key with no live window reports the full
 // Limit.
 func (c *KeyedWindowCounter) Remaining(key string) int {
-	entry, _ := c.peekWindow(key)
-	if entry == nil {
+	peek := c.peekWindow(key)
+	if !peek.live {
 		return c.limit
 	}
 
-	return c.limit - entry.count
+	return c.limit - peek.count
 }
 
 // Blocked reports whether key has exhausted its window and, when it has, how
@@ -183,12 +183,12 @@ func (c *KeyedWindowCounter) Remaining(key string) int {
 // for callers that refuse work before attempting it (a sign-in attempt answered
 // 429 without checking credentials). It records nothing.
 func (c *KeyedWindowCounter) Blocked(key string) (time.Duration, bool) {
-	entry, now := c.peekWindow(key)
-	if entry == nil || entry.count < c.limit {
+	peek := c.peekWindow(key)
+	if !peek.live || peek.count < c.limit {
 		return 0, false
 	}
 
-	return entry.resetAt.Sub(now), true
+	return peek.resetAt.Sub(peek.now), true
 }
 
 // Reset discards key's window, so the next recorded event starts a fresh one
@@ -232,10 +232,18 @@ type windowEntry struct {
 	heapRef *evictionEntry
 }
 
-// peekWindow returns key's window when it exists and has not expired, together
-// with the instant it was judged at, and a nil window otherwise. It records
-// nothing and takes the read lock itself.
-func (c *KeyedWindowCounter) peekWindow(key string) (*windowEntry, time.Time) {
+// windowPeek is a read-only snapshot of one key's window, copied under the
+// counter's read lock; its values stay valid once the lock is released.
+type windowPeek struct {
+	live    bool
+	count   int
+	resetAt time.Time
+	now     time.Time
+}
+
+// peekWindow reports key's window at one clock reading without recording
+// anything. A key with no window, or an expired one, reports live == false.
+func (c *KeyedWindowCounter) peekWindow(key string) windowPeek {
 	now := c.now()
 
 	c.mu.RLock()
@@ -243,10 +251,10 @@ func (c *KeyedWindowCounter) peekWindow(key string) (*windowEntry, time.Time) {
 
 	entry, ok := c.entries[key]
 	if !ok || !now.Before(entry.resetAt) {
-		return nil, now
+		return windowPeek{live: false, count: 0, resetAt: time.Time{}, now: now}
 	}
 
-	return entry, now
+	return windowPeek{live: true, count: entry.count, resetAt: entry.resetAt, now: now}
 }
 
 // startWindowLocked opens a fresh window for key: it sweeps every expired
