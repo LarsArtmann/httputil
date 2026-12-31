@@ -1065,12 +1065,12 @@ Conditional-request outcomes have upstream classification guidance in [go-error-
 
 The [CHANGELOG](CHANGELOG.md) has every entry. What matters when you upgrade an older pin:
 
-| Since      | What you get                                                                                                                                                                                                                |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| v1.7.0     | `NewServerListener` to serve a listener you bound yourself; `Shutdown` before `Start` is a no-op; no filesystem `replace` in the published `go.mod`                                                                         |
-| v1.8.0     | The `apidiff` gate that freezes the v1 API; `Nonce` logs a double-CSP writer                                                                                                                                                |
-| v1.9.0     | `http.Pusher` delegation through the writer wrappers; `KeyedRateLimiterConfig.Now` clock seam; CSRF treats `QUERY` as safe; Compression keeps Content-Type sniffing                                                         |
-| endpoints  | The `endpoints` sub-module (`v0.1.0`, 2026-11-06): route registration plus a `GET /endpoints` listing                                                                                                                       |
+| Since      | What you get                                                                                                                                                                                                                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| v1.7.0     | `NewServerListener` to serve a listener you bound yourself; `Shutdown` before `Start` is a no-op; no filesystem `replace` in the published `go.mod`                                                                                                                                                    |
+| v1.8.0     | The `apidiff` gate that freezes the v1 API; `Nonce` logs a double-CSP writer                                                                                                                                                                                                                           |
+| v1.9.0     | `http.Pusher` delegation through the writer wrappers; `KeyedRateLimiterConfig.Now` clock seam; CSRF treats `QUERY` as safe; Compression keeps Content-Type sniffing                                                                                                                                    |
+| endpoints  | The `endpoints` sub-module (`v0.1.0`, 2026-11-06): route registration plus a `GET /endpoints` listing                                                                                                                                                                                                  |
 | Unreleased | CI toolchain pins at go1.27.4 (GO-2026-6859, relevant to `MaxBodySize`); the `endpoints` listing honors every `Accept` header line; `ResponseRecorder` is transparent to `http.ResponseController` (`Unwrap`, `FlushError`); `KeyedWindowCounter` counts failures or sends per key with peek and reset |
 
 Removed earlier: `TokenBucketLimiter` and `RateLimit()` left in v1.1.0 (see the [migration guide](docs/migrating-to-keyed-rate-limiter.md)); the `ETag()` adapter left in v1.1.0, use `etag.New` from go-etag. The [v1 migration guide](docs/migrating-to-v1.2.md) covers the move to v1.
@@ -1246,22 +1246,22 @@ Further reading: [benchmarks](docs/benchmarks.md), [the v1 stability contract](d
 
 ### `KeyedWindowCounterConfig` fields
 
-| Field     | Type             | Default              | Description                                                                                              |
-| --------- | ---------------- | -------------------- | -------------------------------------------------------------------------------------------------------- |
-| `Limit`   | `uint`           | `100`                | Maximum events counted per `Window` per key; above `math.MaxInt32` is logged and clamped                  |
-| `Window`  | `time.Duration`  | `1m`                 | Fixed period a count lives in, anchored at the key's first recorded event; the budget returns in full     |
-| `MaxKeys` | `uint`           | `0` (unbounded)      | Caps tracked keys; at capacity the window closest to expiry is evicted                                   |
+| Field     | Type               | Default              | Description                                                                                                   |
+| --------- | ------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `Limit`   | `uint`             | `100`                | Maximum events counted per `Window` per key; above `math.MaxInt32` is logged and clamped                      |
+| `Window`  | `time.Duration`    | `1m`                 | Fixed period a count lives in, anchored at the key's first recorded event; the budget returns in full         |
+| `MaxKeys` | `uint`             | `0` (unbounded)      | Caps tracked keys; at capacity the window closest to expiry is evicted                                        |
 | `Now`     | `func() time.Time` | `nil` (= `time.Now`) | Injected clock: anchors windows, decides expiry, drives the lazy sweep — tests advance time deterministically |
 
 ### `KeyedWindowCounter` methods
 
-| Method          | Returns                        | Description                                                                                                                     |
-| --------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `Record(key)`   | `CountDecision`                | Count one event: `Allowed`, `Remaining` (0 also for the event that uses the last unit), `RetryAfter` when refused             |
-| `Remaining(key)`| `int`                          | Events the key may still record; the full `Limit` with no live window; records nothing                                       |
-| `Blocked(key)`  | `(time.Duration, bool)`        | Whether the window is exhausted, and how long until it expires; records nothing                                              |
-| `Reset(key)`    | —                              | Discard the key's window, so the next event starts fresh with the full budget                                                |
-| `ActiveKeys()`  | `int`                          | Tracked keys, including expired windows not yet swept                                                                       |
+| Method           | Returns                 | Description                                                                                                       |
+| ---------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `Record(key)`    | `CountDecision`         | Count one event: `Allowed`, `Remaining` (0 also for the event that uses the last unit), `RetryAfter` when refused |
+| `Remaining(key)` | `int`                   | Events the key may still record; the full `Limit` with no live window; records nothing                            |
+| `Blocked(key)`   | `(time.Duration, bool)` | Whether the window is exhausted, and how long until it expires; records nothing                                   |
+| `Reset(key)`     | —                       | Discard the key's window, so the next event starts fresh with the full budget                                     |
+| `ActiveKeys()`   | `int`                   | Tracked keys, including expired windows not yet swept                                                             |
 
 ### `CSRFConfig` fields
 
@@ -1478,7 +1478,7 @@ Each row is a misconfiguration found in real consumers (the [consumer lint filin
 | Proxy headers are attacker-controlled     | `ClientIP` trusts `X-Forwarded-For` and `X-Real-IP` blindly; for keys or security decisions use `ParseTrustedProxies(cidrs).ClientIP(r)`                  | [Client IP Extraction](#client-ip-extraction)                 |
 | Limiter key spoofing                      | Key on `KeyExtractorFromTrustedClientIP(cidrs)` when a proxy sits in front; `KeyExtractorFromClientIP` reads spoofable headers                            | [Rate Limiting](#rate-limiting)                               |
 | Limiter memory growth                     | Set `MaxKeys` and `TTL` on `KeyedRateLimiterConfig`; without them the key table grows with every distinct client                                          | [Rate Limiting](#rate-limiting)                               |
-| Login and one-time-code throttling       | `NewKeyedWindowCounter` gives the count, the peek and the reset; the 401-vs-429 decision stays in the handler                                            | [Rate Limiting](#rate-limiting)                               |
+| Login and one-time-code throttling        | `NewKeyedWindowCounter` gives the count, the peek and the reset; the 401-vs-429 decision stays in the handler                                             | [Rate Limiting](#rate-limiting)                               |
 | Nonce placement and caching               | `Nonce` inside `SecurityHeaders`; nonce-bearing responses get `Cache-Control: no-store`                                                                   | [CSP Nonce](#csp-nonce)                                       |
 | Streamed responses and timeouts           | No `Timeout` on SSE or long-lived routes; `DefaultServerConfig()` sets `WriteTimeout` to 30s, so set it to `0` on a server that streams                   | [Streaming guide](docs/integrations/streaming.md)             |
 | Header timeouts                           | Keep `ReadHeaderTimeout` non-zero on anything reachable from the internet; `DefaultServerConfig()` sets it                                                | [`ServerConfig` fields](#serverconfig-fields)                 |
