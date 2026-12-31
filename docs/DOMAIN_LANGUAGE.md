@@ -24,31 +24,31 @@ If a word means something different to a contributor than to a consumer, define 
 
 The library has these bounded contexts, each with a distinct vocabulary and responsibility.
 
-| Context              | Description                                                                                                                                                           | Key Type(s)                                  |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Client IP            | Extracting the true client IP from proxied requests                                                                                                                   | `ClientIP`                                   |
-| CORS                 | Configuring and enforcing Cross-Origin Resource Sharing policy                                                                                                        | `CORSConfig`, `CORS`                         |
-| Response Capture     | Recording response state for inspection (status, headers, body)                                                                                                       | `ResponseRecorder`, `Chain`                  |
-| Error Protocol       | Classified errors with behavioral families for retry decisions                                                                                                        | Error codes, `go-error-family`               |
-| Security Headers     | Setting common browser security headers on responses                                                                                                                  | `SecurityHeadersConfig`                      |
-| CSP Nonce            | Per-request cryptographic nonce generation for Content Security Policy inline script/style allowlisting                                                               | `NonceConfig`, `Nonce`                       |
-| Request ID           | Propagating or generating unique request identifiers                                                                                                                  | `RequestIDConfig`                            |
-| Recovery             | Catching panics and returning 500 responses                                                                                                                           | `Recovery`                                   |
-| Timeout              | Enforcing request deadlines via context cancellation                                                                                                                  | `Timeout`                                    |
-| Compression          | Response compression (gzip/deflate/brotli/zstd + pluggable encodings) with pool-based writer reuse                                                                    | `CompressionConfig`                          |
-| Decompression        | Request body decompression (gzip/deflate) with decompression bomb protection                                                                                          | `DecompressionConfig`                        |
-| Logging              | Structured request/response logging                                                                                                                                   | `Logging`                                    |
-| Server Lifecycle     | HTTP server start, graceful shutdown, and configuration                                                                                                               | `ServerConfig`, `Server`                     |
-| Health               | Kubernetes-compatible health, liveness, and readiness endpoints                                                                                                       | `HealthHandler`, `ReadyHandlerWithProbe`     |
-| Rate Limiting        | Per-key rate limiting with O(log n) eviction, MaxKeys cap, and lazy TTL sweep, plus fixed-window failure and send counting                                                      | `KeyedRateLimiterConfig`, `KeyedRateLimiter`, `KeyedWindowCounterConfig`, `KeyedWindowCounter` |
-| Metrics              | Request metrics recording with pluggable recorder interface                                                                                                           | `MetricsConfig`, `MetricsRecorder`           |
-| CSRF Protection      | Double-submit cookie CSRF defense backed by justinas/nosurf with HTMX-aware helpers                                                                                   | `CSRFConfig`, `CSRFMiddleware`               |
-| Server-Timing        | W3C Server-Timing header instrumentation with CRLF-safe values and context-aware measurement                                                                          | `ServerTiming`, `ServerTimingMiddleware`     |
-| Conditional Requests | ETag generation and If-None-Match conditional GET handling (ETag middleware from the independent go-etag module; the `httputil.ETag()` adapter was removed in v1.1.0) | `etag.New`, `etag.ETagConfig`                |
-| Body Size Limit      | Enforcing maximum request body size                                                                                                                                   | `MaxBodySize`                                |
-| Query Parameters     | Parsing typed values from URL query parameters                                                                                                                        | `ParseUintQuery`                             |
-| Middleware Stack     | Named middleware ordering with duplicate prevention                                                                                                                   | `MiddlewareStack`                            |
-| HTTP Spec            | Reusable BDD-style HTTP behavior specifications                                                                                                                       | `httpspec.Run`, `httpspec.Spec`              |
+| Context              | Description                                                                                                                                                           | Key Type(s)                                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Client IP            | Extracting the true client IP from proxied requests                                                                                                                   | `ClientIP`                                                                                     |
+| CORS                 | Configuring and enforcing Cross-Origin Resource Sharing policy                                                                                                        | `CORSConfig`, `CORS`                                                                           |
+| Response Capture     | Recording response state for inspection (status, headers, body)                                                                                                       | `ResponseRecorder`, `Chain`                                                                    |
+| Error Protocol       | Classified errors with behavioral families for retry decisions                                                                                                        | Error codes, `go-error-family`                                                                 |
+| Security Headers     | Setting common browser security headers on responses                                                                                                                  | `SecurityHeadersConfig`                                                                        |
+| CSP Nonce            | Per-request cryptographic nonce generation for Content Security Policy inline script/style allowlisting                                                               | `NonceConfig`, `Nonce`                                                                         |
+| Request ID           | Propagating or generating unique request identifiers                                                                                                                  | `RequestIDConfig`                                                                              |
+| Recovery             | Catching panics and returning 500 responses                                                                                                                           | `Recovery`                                                                                     |
+| Timeout              | Enforcing request deadlines via context cancellation                                                                                                                  | `Timeout`                                                                                      |
+| Compression          | Response compression (gzip/deflate/brotli/zstd + pluggable encodings) with pool-based writer reuse                                                                    | `CompressionConfig`                                                                            |
+| Decompression        | Request body decompression (gzip/deflate) with decompression bomb protection                                                                                          | `DecompressionConfig`                                                                          |
+| Logging              | Structured request/response logging                                                                                                                                   | `Logging`                                                                                      |
+| Server Lifecycle     | HTTP server start, graceful shutdown, and configuration                                                                                                               | `ServerConfig`, `Server`                                                                       |
+| Health               | Kubernetes-compatible health, liveness, and readiness endpoints                                                                                                       | `HealthHandler`, `ReadyHandlerWithProbe`                                                       |
+| Rate Limiting        | Per-key rate limiting with O(log n) eviction, MaxKeys cap, and lazy TTL sweep, plus fixed-window failure and send counting                                            | `KeyedRateLimiterConfig`, `KeyedRateLimiter`, `KeyedWindowCounterConfig`, `KeyedWindowCounter` |
+| Metrics              | Request metrics recording with pluggable recorder interface                                                                                                           | `MetricsConfig`, `MetricsRecorder`                                                             |
+| CSRF Protection      | Double-submit cookie CSRF defense backed by justinas/nosurf with HTMX-aware helpers                                                                                   | `CSRFConfig`, `CSRFMiddleware`                                                                 |
+| Server-Timing        | W3C Server-Timing header instrumentation with CRLF-safe values and context-aware measurement                                                                          | `ServerTiming`, `ServerTimingMiddleware`                                                       |
+| Conditional Requests | ETag generation and If-None-Match conditional GET handling (ETag middleware from the independent go-etag module; the `httputil.ETag()` adapter was removed in v1.1.0) | `etag.New`, `etag.ETagConfig`                                                                  |
+| Body Size Limit      | Enforcing maximum request body size                                                                                                                                   | `MaxBodySize`                                                                                  |
+| Query Parameters     | Parsing typed values from URL query parameters                                                                                                                        | `ParseUintQuery`                                                                               |
+| Middleware Stack     | Named middleware ordering with duplicate prevention                                                                                                                   | `MiddlewareStack`                                                                              |
+| HTTP Spec            | Reusable BDD-style HTTP behavior specifications                                                                                                                       | `httpspec.Run`, `httpspec.Spec`                                                                |
 
 ---
 
@@ -56,25 +56,25 @@ The library has these bounded contexts, each with a distinct vocabulary and resp
 
 Objects with identity and lifecycle within the library.
 
-| Term                   | Definition                                                                                                   | Context              |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------- |
-| ResponseRecorder       | A wrapping `http.ResponseWriter` that captures the status code and write state                               | Response Capture     |
-| CORSConfig             | A configuration value object defining CORS policy (origins, methods, headers, etc.)                          | CORS                 |
-| SecurityHeadersConfig  | A configuration value object defining which security headers to set                                          | Security Headers     |
-| NonceConfig            | A configuration value object defining CSP nonce size and CSP header builder                                  | CSP Nonce            |
-| RequestIDConfig        | A configuration value object defining request ID header name and generation logic                            | Request ID           |
-| CompressionConfig      | A configuration value object defining compression parameters (encodings, level, min size)                    | Compression          |
-| DecompressionConfig    | A configuration value object defining decompression parameters (encodings, bomb-protection limit)            | Decompression        |
-| KeyedRateLimiterConfig | A configuration value object defining keyed rate limiting policy (limit, window, burst, keys)                | Rate Limiting        |
-| KeyedRateLimiter       | A per-key rate limiter with O(log n) min-heap eviction, MaxKeys cap, and monitoring API                      | Rate Limiting        |
-| KeyedWindowCounterConfig | A configuration value object defining fixed-window counting policy (limit, window, key cap, clock)             | Rate Limiting        |
-| KeyedWindowCounter    | A per-key event counter with fixed windows, saturating record, read-only peek, and reset                       | Rate Limiting        |
-| CSRFConfig             | A configuration value object defining CSRF policy (cookie, headers, trusted origins/proxies)                 | CSRF Protection      |
-| ServerTiming           | A per-request timing collector injected via context for handler-internal sub-metrics                         | Server-Timing        |
-| ETagConfig             | A configuration value object (in go-etag) defining ETag strength, buffer size, hash function, and skip rules | Conditional Requests |
-| MetricsConfig          | A configuration value object defining metrics recording behavior                                             | Metrics              |
-| ServerConfig           | A configuration value object defining server address, timeouts, and TLS settings                             | Server Lifecycle     |
-| MiddlewareStack        | A named middleware collection with duplicate prevention and ordering validation                              | Middleware Stack     |
+| Term                     | Definition                                                                                                   | Context              |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ | -------------------- |
+| ResponseRecorder         | A wrapping `http.ResponseWriter` that captures the status code and write state                               | Response Capture     |
+| CORSConfig               | A configuration value object defining CORS policy (origins, methods, headers, etc.)                          | CORS                 |
+| SecurityHeadersConfig    | A configuration value object defining which security headers to set                                          | Security Headers     |
+| NonceConfig              | A configuration value object defining CSP nonce size and CSP header builder                                  | CSP Nonce            |
+| RequestIDConfig          | A configuration value object defining request ID header name and generation logic                            | Request ID           |
+| CompressionConfig        | A configuration value object defining compression parameters (encodings, level, min size)                    | Compression          |
+| DecompressionConfig      | A configuration value object defining decompression parameters (encodings, bomb-protection limit)            | Decompression        |
+| KeyedRateLimiterConfig   | A configuration value object defining keyed rate limiting policy (limit, window, burst, keys)                | Rate Limiting        |
+| KeyedRateLimiter         | A per-key rate limiter with O(log n) min-heap eviction, MaxKeys cap, and monitoring API                      | Rate Limiting        |
+| KeyedWindowCounterConfig | A configuration value object defining fixed-window counting policy (limit, window, key cap, clock)           | Rate Limiting        |
+| KeyedWindowCounter       | A per-key event counter with fixed windows, saturating record, read-only peek, and reset                     | Rate Limiting        |
+| CSRFConfig               | A configuration value object defining CSRF policy (cookie, headers, trusted origins/proxies)                 | CSRF Protection      |
+| ServerTiming             | A per-request timing collector injected via context for handler-internal sub-metrics                         | Server-Timing        |
+| ETagConfig               | A configuration value object (in go-etag) defining ETag strength, buffer size, hash function, and skip rules | Conditional Requests |
+| MetricsConfig            | A configuration value object defining metrics recording behavior                                             | Metrics              |
+| ServerConfig             | A configuration value object defining server address, timeouts, and TLS settings                             | Server Lifecycle     |
+| MiddlewareStack          | A named middleware collection with duplicate prevention and ordering validation                              | Middleware Stack     |
 
 ---
 
@@ -82,41 +82,41 @@ Objects with identity and lifecycle within the library.
 
 Immutable objects defined by their attributes.
 
-| Term                   | Definition                                                                                                      | Context              |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------- |
-| Client IP              | The extracted IP address string identifying the originating client                                              | Client IP            |
-| Origin                 | The value of the `Origin` request header; identifies the requesting site's scheme+host+port                     | CORS                 |
-| Allowed Origin         | An origin string permitted by the CORS policy; `*` means any origin is allowed                                  | CORS                 |
-| Preflight Request      | An `OPTIONS` request sent by the browser before the actual cross-origin request                                 | CORS                 |
-| Actual Request         | The real request (GET, POST, etc.) following a successful preflight                                             | CORS                 |
-| Status Code            | The HTTP status code captured by the ResponseRecorder (e.g., 200, 404)                                          | Response Capture     |
-| Write State            | Whether `WriteHeader` has been called on the ResponseRecorder                                                   | Response Capture     |
-| Request ID             | A unique string identifying a request, propagated via header or generated                                       | Request ID           |
-| Compression Level      | An integer controlling the compression tradeoff (speed vs ratio)                                                | Compression          |
-| Min Size               | The minimum response body size (bytes) before compression is applied                                            | Compression          |
-| Max Decompression Size | The maximum decompressed body size (bytes) before the bomb-protection limit triggers (default: 16 MiB)          | Decompression        |
-| Decompression Bomb     | A small compressed payload that decompresses to an enormous size, designed to exhaust server memory             | Decompression        |
-| Token Bucket           | A per-key container holding token count and last-refill timestamp                                               | Rate Limiting        |
-| Eviction TTL           | Duration after which idle rate-limit entries are lazily removed; zero disables eviction                         | Rate Limiting        |
-| Max Keys               | Caps the number of tracked rate-limit keys; oldest is evicted at capacity (zero = unbounded)                    | Rate Limiting        |
-| Key Extractor          | A function type extracting the rate-limit key from a request (RemoteAddr or ClientIP)                           | Rate Limiting        |
-| Retry-After            | Duration until a rejected rate-limited client may retry; sent as an HTTP response header                        | Rate Limiting        |
+| Term                   | Definition                                                                                                          | Context              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| Client IP              | The extracted IP address string identifying the originating client                                                  | Client IP            |
+| Origin                 | The value of the `Origin` request header; identifies the requesting site's scheme+host+port                         | CORS                 |
+| Allowed Origin         | An origin string permitted by the CORS policy; `*` means any origin is allowed                                      | CORS                 |
+| Preflight Request      | An `OPTIONS` request sent by the browser before the actual cross-origin request                                     | CORS                 |
+| Actual Request         | The real request (GET, POST, etc.) following a successful preflight                                                 | CORS                 |
+| Status Code            | The HTTP status code captured by the ResponseRecorder (e.g., 200, 404)                                              | Response Capture     |
+| Write State            | Whether `WriteHeader` has been called on the ResponseRecorder                                                       | Response Capture     |
+| Request ID             | A unique string identifying a request, propagated via header or generated                                           | Request ID           |
+| Compression Level      | An integer controlling the compression tradeoff (speed vs ratio)                                                    | Compression          |
+| Min Size               | The minimum response body size (bytes) before compression is applied                                                | Compression          |
+| Max Decompression Size | The maximum decompressed body size (bytes) before the bomb-protection limit triggers (default: 16 MiB)              | Decompression        |
+| Decompression Bomb     | A small compressed payload that decompresses to an enormous size, designed to exhaust server memory                 | Decompression        |
+| Token Bucket           | A per-key container holding token count and last-refill timestamp                                                   | Rate Limiting        |
+| Eviction TTL           | Duration after which idle rate-limit entries are lazily removed; zero disables eviction                             | Rate Limiting        |
+| Max Keys               | Caps the number of tracked rate-limit keys; oldest is evicted at capacity (zero = unbounded)                        | Rate Limiting        |
+| Key Extractor          | A function type extracting the rate-limit key from a request (RemoteAddr or ClientIP)                               | Rate Limiting        |
+| Retry-After            | Duration until a rejected rate-limited client may retry; sent as an HTTP response header                            | Rate Limiting        |
 | Count Window           | The fixed period, anchored at a key's first recorded event, during which counted events accumulate toward the Limit | Rate Limiting        |
-| Budget Remaining       | The number of events a key may still record in its current count window; the full Limit with no live window | Rate Limiting        |
-| Count Decision         | The outcome of recording one event: allowed, remaining budget, and the wait until the window expires       | Rate Limiting        |
-| CSRF Token             | A cryptographically random nonce stored in a cookie and submitted with each state-changing request              | CSRF Protection      |
-| Double-Submit Cookie   | CSRF defense pattern: token sent in both cookie and request header/body for comparison                          | CSRF Protection      |
-| Trusted Origin         | An origin explicitly allowed for cross-domain CSRF validation                                                   | CSRF Protection      |
-| Trusted Proxy          | An IP/CIDR of a reverse proxy that may strip or overwrite origin/protocol headers                               | CSRF Protection      |
-| Server-Timing Metric   | A named sub-measurement within a single request's Server-Timing header (name + duration)                        | Server-Timing        |
-| Entity Tag (ETag)      | An opaque string validator identifying a specific version of a representation, sent in the ETag response header | Conditional Requests |
-| Validator Strength     | Whether an ETag is strong or weak per RFC 7232 §2.1; strong ETags change on any byte change                     | Conditional Requests |
-| Conditional Request    | A request carrying If-None-Match/If-Match headers that the server evaluates against the resource's ETag         | Conditional Requests |
-| If-None-Match          | A request header listing ETags the client already holds; a match yields 304 Not Modified                        | Conditional Requests |
-| Health Status          | The operational state reported by health endpoints: `up` or `down`                                              | Health               |
-| Ready Probe            | A function that returns true when the service is ready to accept traffic                                        | Health               |
-| CSP Nonce              | A cryptographically random base64 string generated per request, matching inline elements to the CSP header      | CSP Nonce            |
-| CSP Builder            | A function that takes a nonce and returns a Content-Security-Policy header value                                | CSP Nonce            |
+| Budget Remaining       | The number of events a key may still record in its current count window; the full Limit with no live window         | Rate Limiting        |
+| Count Decision         | The outcome of recording one event: allowed, remaining budget, and the wait until the window expires                | Rate Limiting        |
+| CSRF Token             | A cryptographically random nonce stored in a cookie and submitted with each state-changing request                  | CSRF Protection      |
+| Double-Submit Cookie   | CSRF defense pattern: token sent in both cookie and request header/body for comparison                              | CSRF Protection      |
+| Trusted Origin         | An origin explicitly allowed for cross-domain CSRF validation                                                       | CSRF Protection      |
+| Trusted Proxy          | An IP/CIDR of a reverse proxy that may strip or overwrite origin/protocol headers                                   | CSRF Protection      |
+| Server-Timing Metric   | A named sub-measurement within a single request's Server-Timing header (name + duration)                            | Server-Timing        |
+| Entity Tag (ETag)      | An opaque string validator identifying a specific version of a representation, sent in the ETag response header     | Conditional Requests |
+| Validator Strength     | Whether an ETag is strong or weak per RFC 7232 §2.1; strong ETags change on any byte change                         | Conditional Requests |
+| Conditional Request    | A request carrying If-None-Match/If-Match headers that the server evaluates against the resource's ETag             | Conditional Requests |
+| If-None-Match          | A request header listing ETags the client already holds; a match yields 304 Not Modified                            | Conditional Requests |
+| Health Status          | The operational state reported by health endpoints: `up` or `down`                                                  | Health               |
+| Ready Probe            | A function that returns true when the service is ready to accept traffic                                            | Health               |
+| CSP Nonce              | A cryptographically random base64 string generated per request, matching inline elements to the CSP header          | CSP Nonce            |
+| CSP Builder            | A function that takes a nonce and returns a Content-Security-Policy header value                                    | CSP Nonce            |
 
 ---
 
@@ -165,11 +165,11 @@ Actions the library performs.
 | `DefaultKeyedRateLimiterConfig()`    | Return a KeyedRateLimiterConfig with sensible defaults (100 req/min, ClientIP key)                         | Rate Limiting        |
 | `KeyExtractorFromRemoteAddr()`       | Return a KeyExtractor that uses the request RemoteAddr for rate-limit keying                               | Rate Limiting        |
 | `KeyExtractorFromClientIP()`         | Return a KeyExtractor that uses the extracted ClientIP for rate-limit keying                               | Rate Limiting        |
-| `NewKeyedWindowCounter(cfg)`         | Create a per-key event counter with fixed windows, saturating record, peek, and reset                        | Rate Limiting        |
-| `counter.Record(key)`                | Count one event against a key and return the CountDecision (allowed, remaining, retryAfter)                   | Rate Limiting        |
+| `NewKeyedWindowCounter(cfg)`         | Create a per-key event counter with fixed windows, saturating record, peek, and reset                      | Rate Limiting        |
+| `counter.Record(key)`                | Count one event against a key and return the CountDecision (allowed, remaining, retryAfter)                | Rate Limiting        |
 | `counter.Remaining(key)`             | Report the budget a key may still record in its current window, without recording                          | Rate Limiting        |
-| `counter.Blocked(key)`               | Report whether a key's window is exhausted and how long until it expires, without recording                 | Rate Limiting        |
-| `counter.Reset(key)`                 | Discard a key's window so the next recorded event starts with the full budget                             | Rate Limiting        |
+| `counter.Blocked(key)`               | Report whether a key's window is exhausted and how long until it expires, without recording                | Rate Limiting        |
+| `counter.Reset(key)`                 | Discard a key's window so the next recorded event starts with the full budget                              | Rate Limiting        |
 | `CSRFMiddleware(cfg)`                | Create double-submit cookie CSRF middleware backed by nosurf                                               | CSRF Protection      |
 | `CSRFResponseHeaderMiddleware(next)` | Create middleware that auto-sets the CSRF token in response headers for HTMX consumption                   | CSRF Protection      |
 | `ValidateCSRF(r, cfg)`               | Validate a request's CSRF token; returns (ok, responseRecorder) for standalone use                         | CSRF Protection      |
@@ -209,43 +209,43 @@ Actions the library performs.
 
 State transitions within the library.
 
-| Term                          | Definition                                                                                                | Context              |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------- |
-| Header Written                | `WriteHeader` called on ResponseRecorder; status is now captured and immutable                            | Response Capture     |
-| Body Written                  | `Write` called on ResponseRecorder; implicitly sets status 200 if not yet written                         | Response Capture     |
-| Preflight Handled             | CORS middleware intercepts an OPTIONS request and returns 204 No Content                                  | CORS                 |
-| Request Passed                | CORS middleware delegates to the next handler (non-OPTIONS or passthrough mode)                           | CORS                 |
-| Request ID Generated          | RequestID middleware generates a new random ID because no header was present                              | Request ID           |
-| Request ID Propagated         | RequestID middleware forwards an existing ID from the request header                                      | Request ID           |
-| Panic Recovered               | Recovery middleware catches a panic, logs it, and writes 500                                              | Recovery             |
-| Deadline Exceeded             | Timeout middleware's context deadline is reached; handler should stop work                                | Timeout              |
-| Request Logged                | Logging middleware records the request method, path, status, and duration                                 | Logging              |
-| Security Headers Set          | SecurityHeaders middleware writes security headers before delegating                                      | Security Headers     |
-| Compression Applied           | Compression middleware encodes the response body using the negotiated encoding                            | Compression          |
-| Compression Skipped           | Compression middleware passes through (no gzip accept, below min size, non-2xx)                           | Compression          |
-| Body Decompressed             | Decompression middleware wraps r.Body with a decompressing reader and removes encoding headers            | Decompression        |
-| Decompression Bomb Detected   | Decompressed body exceeds MaxDecompressionSize; reads return error and the underlying reader is closed    | Decompression        |
-| Rate Limited                  | _(Event retired)_ the `RateLimit()` middleware left in v1.1.0; see `Key Rate Limited`                     | Rate Limiting        |
-| Bucket Evicted                | _(Event retired)_ left with `RateLimit()` in v1.1.0; `Key Evicted` is the current event                   | Rate Limiting        |
-| Key Rate Limited              | KeyedRateLimiterMiddleware rejects a request with 429 + Retry-After because the key's budget is exhausted | Rate Limiting        |
-| Key Evicted                   | The oldest rate-limit key is evicted from the min-heap when MaxKeys capacity is reached                   | Rate Limiting        |
-| Event Counted                 | KeyedWindowCounter.Record admits an event into the key's window and reports the remaining budget         | Rate Limiting        |
-| Event Refused                 | KeyedWindowCounter.Record refuses an event on an exhausted window; the count and the window stay unchanged  | Rate Limiting        |
-| Count Window Expired          | A key's count window ends; the next recorded event starts a fresh window with the full budget             | Rate Limiting        |
-| Key Reset                     | KeyedWindowCounter.Reset discards a key's window (e.g. a successful sign-in clears earlier failures)        | Rate Limiting        |
-| CSRF Token Validated          | nosurf validates the double-submit token (cookie matches header/form); request proceeds                   | CSRF Protection      |
-| CSRF Rejected                 | nosurf detects a missing, malformed, or mismatched CSRF token; returns 403 Forbidden                      | CSRF Protection      |
-| CSRF Token Rotated            | InvalidateCSRFCookie expires the cookie, forcing a new token on the next request                          | CSRF Protection      |
-| Server-Timing Metric Recorded | A named sub-metric's duration is captured in the ServerTiming collector via stop() or RecordServerTiming  | Server-Timing        |
-| Server-Timing Header Emitted  | The ServerTimingMiddleware writes the W3C Server-Timing response header with CRLF-safe sanitized values   | Server-Timing        |
-| ETag Generated                | ETag middleware computes an ETag from the response body and writes the ETag response header               | Conditional Requests |
-| Not Modified Served           | ETag middleware matches If-None-Match and responds 304 Not Modified with an empty body                    | Conditional Requests |
-| Health Checked                | Health endpoint responds with current status                                                              | Health               |
-| Readiness Failed              | ReadyHandlerWithProbe calls ready() and it returns false; responds 503                                    | Health               |
-| Metrics Recorded              | Metrics middleware records request duration, status, and method                                           | Metrics              |
-| Body Rejected                 | MaxBodySize middleware rejects a request body exceeding the configured limit                              | Body Size Limit      |
-| Server Starting               | Server begins listening on the configured address                                                         | Server Lifecycle     |
-| Server Shutting Down          | Server enters graceful shutdown, draining in-flight requests                                              | Server Lifecycle     |
+| Term                          | Definition                                                                                                 | Context              |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------- |
+| Header Written                | `WriteHeader` called on ResponseRecorder; status is now captured and immutable                             | Response Capture     |
+| Body Written                  | `Write` called on ResponseRecorder; implicitly sets status 200 if not yet written                          | Response Capture     |
+| Preflight Handled             | CORS middleware intercepts an OPTIONS request and returns 204 No Content                                   | CORS                 |
+| Request Passed                | CORS middleware delegates to the next handler (non-OPTIONS or passthrough mode)                            | CORS                 |
+| Request ID Generated          | RequestID middleware generates a new random ID because no header was present                               | Request ID           |
+| Request ID Propagated         | RequestID middleware forwards an existing ID from the request header                                       | Request ID           |
+| Panic Recovered               | Recovery middleware catches a panic, logs it, and writes 500                                               | Recovery             |
+| Deadline Exceeded             | Timeout middleware's context deadline is reached; handler should stop work                                 | Timeout              |
+| Request Logged                | Logging middleware records the request method, path, status, and duration                                  | Logging              |
+| Security Headers Set          | SecurityHeaders middleware writes security headers before delegating                                       | Security Headers     |
+| Compression Applied           | Compression middleware encodes the response body using the negotiated encoding                             | Compression          |
+| Compression Skipped           | Compression middleware passes through (no gzip accept, below min size, non-2xx)                            | Compression          |
+| Body Decompressed             | Decompression middleware wraps r.Body with a decompressing reader and removes encoding headers             | Decompression        |
+| Decompression Bomb Detected   | Decompressed body exceeds MaxDecompressionSize; reads return error and the underlying reader is closed     | Decompression        |
+| Rate Limited                  | _(Event retired)_ the `RateLimit()` middleware left in v1.1.0; see `Key Rate Limited`                      | Rate Limiting        |
+| Bucket Evicted                | _(Event retired)_ left with `RateLimit()` in v1.1.0; `Key Evicted` is the current event                    | Rate Limiting        |
+| Key Rate Limited              | KeyedRateLimiterMiddleware rejects a request with 429 + Retry-After because the key's budget is exhausted  | Rate Limiting        |
+| Key Evicted                   | The oldest rate-limit key is evicted from the min-heap when MaxKeys capacity is reached                    | Rate Limiting        |
+| Event Counted                 | KeyedWindowCounter.Record admits an event into the key's window and reports the remaining budget           | Rate Limiting        |
+| Event Refused                 | KeyedWindowCounter.Record refuses an event on an exhausted window; the count and the window stay unchanged | Rate Limiting        |
+| Count Window Expired          | A key's count window ends; the next recorded event starts a fresh window with the full budget              | Rate Limiting        |
+| Key Reset                     | KeyedWindowCounter.Reset discards a key's window (e.g. a successful sign-in clears earlier failures)       | Rate Limiting        |
+| CSRF Token Validated          | nosurf validates the double-submit token (cookie matches header/form); request proceeds                    | CSRF Protection      |
+| CSRF Rejected                 | nosurf detects a missing, malformed, or mismatched CSRF token; returns 403 Forbidden                       | CSRF Protection      |
+| CSRF Token Rotated            | InvalidateCSRFCookie expires the cookie, forcing a new token on the next request                           | CSRF Protection      |
+| Server-Timing Metric Recorded | A named sub-metric's duration is captured in the ServerTiming collector via stop() or RecordServerTiming   | Server-Timing        |
+| Server-Timing Header Emitted  | The ServerTimingMiddleware writes the W3C Server-Timing response header with CRLF-safe sanitized values    | Server-Timing        |
+| ETag Generated                | ETag middleware computes an ETag from the response body and writes the ETag response header                | Conditional Requests |
+| Not Modified Served           | ETag middleware matches If-None-Match and responds 304 Not Modified with an empty body                     | Conditional Requests |
+| Health Checked                | Health endpoint responds with current status                                                               | Health               |
+| Readiness Failed              | ReadyHandlerWithProbe calls ready() and it returns false; responds 503                                     | Health               |
+| Metrics Recorded              | Metrics middleware records request duration, status, and method                                            | Metrics              |
+| Body Rejected                 | MaxBodySize middleware rejects a request body exceeding the configured limit                               | Body Size Limit      |
+| Server Starting               | Server begins listening on the configured address                                                          | Server Lifecycle     |
+| Server Shutting Down          | Server enters graceful shutdown, draining in-flight requests                                               | Server Lifecycle     |
 
 ---
 
