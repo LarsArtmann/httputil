@@ -548,7 +548,8 @@ func TestKeyedRateLimiter_InvalidConfigLogsAndContinues(t *testing.T) {
 // assertPerKeyLimiterInvariants verifies the heap/map bookkeeping of a
 // perKeyLimiter: capacity respected, map and heap the same size, every map
 // entry's heapRef pointing at its own live heap slot, every heap entry
-// referring to a tracked key, and the min-heap ordering on lastUsed intact.
+// referring to a tracked key, and the min-heap ordering on rank (last use for
+// the limiter) intact.
 // The caller must keep TTL expiry out of the picture (long TTL) so the
 // size-equality invariant holds.
 func assertPerKeyLimiterInvariants(t *testing.T, p *perKeyLimiter, maxKeys uint) {
@@ -601,12 +602,12 @@ func assertPerKeyLimiterInvariants(t *testing.T, p *perKeyLimiter, maxKeys uint)
 		}
 
 		for _, child := range []int{2*i + 1, 2*i + 2} {
-			if child < len(entries) && entries[child].lastUsed.Before(entries[i].lastUsed) {
+			if child < len(entries) && entries[child].rank.Before(entries[i].rank) {
 				t.Errorf(
 					"heap ordering violated at slot %d: parent %v after child %v",
 					i,
-					entries[i].lastUsed,
-					entries[child].lastUsed,
+					entries[i].rank,
+					entries[child].rank,
 				)
 			}
 		}
