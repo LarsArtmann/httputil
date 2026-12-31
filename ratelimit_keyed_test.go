@@ -805,3 +805,71 @@ func TestKeyedRateLimiter_NilNowDefaultsToRealClock(t *testing.T) {
 		t.Fatal("nil Now must default to time.Now and keep the limiter working")
 	}
 }
+
+// TestNewKeyedRateLimiter_ZeroLimitDefaultsToDefaultRateLimit pins the
+// zero-value contract through the shared default-filling helper: Limit 0
+// means DefaultRateLimit, and Burst defaults to it, so a frozen clock admits
+// exactly that many checks.
+func TestNewKeyedRateLimiter_ZeroLimitDefaultsToDefaultRateLimit(t *testing.T) {
+	t.Parallel()
+
+	clock := newFakeClock()
+	limiter := NewKeyedRateLimiter(KeyedRateLimiterConfig{
+		Limit:        0,
+		Window:       time.Hour,
+		KeyExtractor: KeyExtractorFromRemoteAddr(),
+		Now:          clock.Now,
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.RemoteAddr = "1.2.3.4:1234"
+
+	for i := 1; i <= DefaultRateLimit; i++ {
+		allowed, _ := limiter.Check(req)
+		if !allowed {
+			t.Fatalf("check %d: allowed = false, want true (Limit 0 defaults to %d)", i, DefaultRateLimit)
+		}
+	}
+
+	allowed, _ := limiter.Check(req)
+	if allowed {
+		t.Errorf("check %d: allowed = true, want false", DefaultRateLimit+1)
+	}
+}
+
+// TestNewKeyedRateLimiter_NonPositiveWindowDefaultsToDefaultRateWindow pins
+// the zero-value contract through the shared default-filling helper: a
+// non-positive Window means DefaultRateWindow, here one token per minute.
+func TestNewKeyedRateLimiter_NonPositiveWindowDefaultsToDefaultRateWindow(t *testing.T) {
+	t.Parallel()
+
+	clock := newFakeClock()
+	limiter := NewKeyedRateLimiter(KeyedRateLimiterConfig{
+		Limit:        1,
+		Window:       0,
+		KeyExtractor: KeyExtractorFromRemoteAddr(),
+		Now:          clock.Now,
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.RemoteAddr = "1.2.3.4:1234"
+
+	allowed, _ := limiter.Check(req)
+	if !allowed {
+		t.Fatal("first check: allowed = false, want true")
+	}
+
+	clock.Advance(DefaultRateWindow - time.Second)
+
+	allowed, _ = limiter.Check(req)
+	if allowed {
+		t.Fatalf("%v before the default window ends: allowed = true, want false", time.Second)
+	}
+
+	clock.Advance(2 * time.Second)
+
+	allowed, _ = limiter.Check(req)
+	if !allowed {
+		t.Error("after the default window passed: allowed = false, want true")
+	}
+}
