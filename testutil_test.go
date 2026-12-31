@@ -197,6 +197,102 @@ func (failingPusher) Push(_ string, _ *http.PushOptions) error {
 	return errPushFailed
 }
 
+// headerOnlyWriter is an http.ResponseWriter that implements no optional
+// interface at all — not even http.Flusher, which httptest.ResponseRecorder
+// does implement. Used to exercise the unsupported-capability paths.
+type headerOnlyWriter struct {
+	header http.Header
+	status int
+}
+
+func newHeaderOnlyWriter() *headerOnlyWriter {
+	return &headerOnlyWriter{header: make(http.Header)}
+}
+
+func (w *headerOnlyWriter) Header() http.Header { return w.header }
+
+func (w *headerOnlyWriter) WriteHeader(status int) {
+	w.status = status
+}
+
+func (w *headerOnlyWriter) Write(body []byte) (int, error) {
+	return len(body), nil
+}
+
+// deadlineRecorder is an http.ResponseWriter that implements the
+// http.ResponseController deadline and full-duplex methods and records what
+// reached it. httptest.ResponseRecorder implements none of them, so a wrapper
+// without Unwrap answers http.ErrNotSupported on top of it.
+type deadlineRecorder struct {
+	*httptest.ResponseRecorder
+
+	readDeadline  time.Time
+	writeDeadline time.Time
+	fullDuplex    bool
+}
+
+func newDeadlineRecorder() *deadlineRecorder {
+	return &deadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
+}
+
+func (r *deadlineRecorder) SetReadDeadline(deadline time.Time) error {
+	r.readDeadline = deadline
+
+	return nil
+}
+
+func (r *deadlineRecorder) SetWriteDeadline(deadline time.Time) error {
+	r.writeDeadline = deadline
+
+	return nil
+}
+
+func (r *deadlineRecorder) EnableFullDuplex() error {
+	r.fullDuplex = true
+
+	return nil
+}
+
+// errFlushFailed is the sentinel returned by failingFlusher.FlushError.
+var errFlushFailed = errors.New("flush failed")
+
+// failingFlusher is an http.ResponseWriter whose FlushError always fails.
+// Used to prove a flush failure behind a wrapper reaches the caller.
+type failingFlusher struct {
+	*httptest.ResponseRecorder
+}
+
+func newFailingFlusher() failingFlusher {
+	return failingFlusher{ResponseRecorder: httptest.NewRecorder()}
+}
+
+func (failingFlusher) FlushError() error {
+	return errFlushFailed
+}
+
+// flushErrorRecorder implements FlushError and Flush separately and records
+// which of the two ran, so a test can prove which one a caller reached.
+type flushErrorRecorder struct {
+	*httptest.ResponseRecorder
+
+	viaError bool
+	viaPlain bool
+}
+
+func newFlushErrorRecorder() *flushErrorRecorder {
+	return &flushErrorRecorder{ResponseRecorder: httptest.NewRecorder()}
+}
+
+func (r *flushErrorRecorder) FlushError() error {
+	r.viaError = true
+
+	return nil
+}
+
+func (r *flushErrorRecorder) Flush() {
+	r.viaPlain = true
+}
+
 // assertStatus checks that a response recorder has the expected status code.
 func assertStatus(t *testing.T, rec *httptest.ResponseRecorder, want int) {
 	t.Helper()
