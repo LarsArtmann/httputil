@@ -184,6 +184,48 @@ func TestHijack_Failure_ClassifiedAsTransient(t *testing.T) {
 	}
 }
 
+// TestFlushError_Failure_ClassifiedAsTransient covers the path where the
+// wrapped writer's FlushError returns an error.
+func TestFlushError_Failure_ClassifiedAsTransient(t *testing.T) {
+	t.Parallel()
+
+	err := NewResponseRecorder(newFailingFlusher()).FlushError()
+	if err == nil {
+		t.Fatal("FlushError() error = nil, want non-nil")
+	}
+
+	if !errors.Is(err, errFlushFailed) {
+		t.Errorf("errors.Is(err, errFlushFailed) = false, want true")
+	}
+
+	assertClassified(t, err, errorfamily.Transient, true)
+
+	coded, ok := errors.AsType[errorfamily.Coded](err)
+	if !ok {
+		t.Fatal("error does not implement Coded")
+	}
+
+	if coded.ErrorCode() != ErrCodeFlushFailed {
+		t.Errorf("ErrorCode() = %q, want %q", coded.ErrorCode(), ErrCodeFlushFailed)
+	}
+}
+
+// TestFlushError_Unsupported_ClassifiedAsInfrastructure covers a writer
+// chain without any http.Flusher: the outcome keeps http.ErrNotSupported in
+// its chain, the contract http.ResponseController callers test for.
+func TestFlushError_Unsupported_ClassifiedAsInfrastructure(t *testing.T) {
+	t.Parallel()
+
+	err := NewResponseRecorder(newHeaderOnlyWriter()).FlushError()
+	if err == nil {
+		t.Fatal("FlushError() error = nil, want non-nil")
+	}
+
+	assertErrNotSupported(t, err)
+
+	assertClassified(t, err, errorfamily.Infrastructure, false)
+}
+
 func TestPush_SatisfiesPusher_OnResponseRecorder(t *testing.T) {
 	t.Parallel()
 
