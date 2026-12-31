@@ -152,6 +152,7 @@ linters:
       ignore-patterns:
         - os/exec.Cmd
         - github\.com/larsartmann/httputil\.KeyedRateLimiterConfig$
+        - github\.com/larsartmann/httputil\.KeyedWindowCounterConfig$
     funlen:
       lines: 200
       statements: 100
