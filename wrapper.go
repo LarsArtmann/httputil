@@ -2,6 +2,7 @@ package httputil
 
 import (
 	"bufio"
+	"errors"
 	"net"
 	"net/http"
 )
@@ -74,6 +75,27 @@ func flushDelegate(w http.ResponseWriter) {
 	if f, ok := w.(http.Flusher); ok {
 		f.Flush()
 	}
+}
+
+// flushErrorDelegate flushes w through http.ResponseController, so a writer
+// chain that exposes its Flusher only behind Unwrap is reached too, and
+// classifies the outcome: a failing flush is Transient and keeps the cause,
+// while a chain without any http.Flusher is an Infrastructure error whose
+// cause is http.ErrNotSupported (errors.Is keeps matching the stdlib sentinel).
+func flushErrorDelegate(w http.ResponseWriter) error {
+	err := http.NewResponseController(w).Flush()
+	if err == nil {
+		return nil
+	}
+
+	if errors.Is(err, http.ErrNotSupported) {
+		return codeFlushUnsupported.WrapInfrastructure(
+			http.ErrNotSupported,
+			"response writer does not implement http.Flusher",
+		)
+	}
+
+	return codeFlushFailed.WrapTransient(err, "response writer flush failed")
 }
 
 // pushDelegate forwards an HTTP/2 server push to w when it implements

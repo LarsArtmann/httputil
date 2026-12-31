@@ -70,7 +70,10 @@ func writeCommittedBody(w http.ResponseWriter, body []byte) {
 // ResponseRecorder wraps an http.ResponseWriter to capture the status code.
 // It also supports http.Flusher, http.Hijacker, and http.Pusher when the
 // underlying ResponseWriter implements them (Push returns a classified
-// error when it does not).
+// error when it does not). Unwrap and FlushError keep http.ResponseController
+// transparent through the recorder: the controller reaches the wrapped
+// writer's deadline and full-duplex methods, and a failed flush is reported
+// instead of discarded.
 type ResponseRecorder struct {
 	http.ResponseWriter
 
@@ -133,10 +136,28 @@ func (r *ResponseRecorder) Write(b []byte) (int, error) {
 }
 
 // Flush delegates to the underlying ResponseWriter if it implements
-// http.Flusher.
+// http.Flusher. The outcome is discarded: http.Flusher has no error channel,
+// so use FlushError (or http.ResponseController) when a failed flush matters.
 func (r *ResponseRecorder) Flush() {
 	flushDelegate(r.ResponseWriter)
 }
+
+// FlushError flushes buffered data to the client through the wrapped writer
+// and reports the outcome. http.ResponseController prefers this method over
+// Flush, so a flush failure behind the recorder surfaces instead of being
+// discarded. A writer chain without any http.Flusher returns a classified
+// http.flush_unsupported error (Infrastructure) whose cause is
+// http.ErrNotSupported; a failing flush is a Transient http.flush_failed
+// error with the cause preserved.
+func (r *ResponseRecorder) FlushError() error {
+	return flushErrorDelegate(r.ResponseWriter)
+}
+
+// Unwrap exposes the wrapped ResponseWriter, the contract http.ResponseController
+// walks to reach the interfaces a wrapper does not implement itself: the
+// wrapped writer's SetReadDeadline, SetWriteDeadline and EnableFullDuplex
+// answer through the recorder instead of http.ErrNotSupported.
+func (r *ResponseRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 // Hijack delegates to the underlying ResponseWriter if it implements
 // http.Hijacker.

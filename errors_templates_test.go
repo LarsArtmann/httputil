@@ -18,6 +18,8 @@ var allHTTputilErrorCodes = []Code{
 	codeHijackFailed,
 	codePushUnsupported,
 	codePushFailed,
+	codeFlushUnsupported,
+	codeFlushFailed,
 	codeCompressWriteFailed,
 	codeCompressionPoolTypeUnexpected,
 
