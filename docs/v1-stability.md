@@ -36,7 +36,7 @@ This document enumerates every exported symbol and classifies its stability comm
 | `RequestIDConfig`        | Additive | Fields renamed in v0.7.0; frozen at v1.0                                              |
 | `SecurityHeadersConfig`  | Additive |                                                                                       |
 | `ServerConfig`           | Additive |                                                                                       |
-| `ResponseRecorder`       | Additive | Existing methods frozen; new methods may be added; `Push` added in v1.9.0 (issue #47) |
+| `ResponseRecorder`       | Additive | Existing methods frozen; new methods may be added; `Push` added in v1.9.0 (issue #47); `Unwrap` and `FlushError` added after v1.9.1 (issue #51) |
 
 ### Default Config Constructors (all Frozen at v1.0)
 
